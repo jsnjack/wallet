@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -50,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,7 +62,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -99,6 +96,8 @@ import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CardOrder
 import io.github.jsnjack.wallet.core.DayTime
+import io.github.jsnjack.wallet.core.DateKind
+import io.github.jsnjack.wallet.core.DateTone
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.ParcelReturns
@@ -109,10 +108,13 @@ import io.github.jsnjack.wallet.flight.FlightText
 import io.github.jsnjack.wallet.platform.Biometrics
 import java.time.format.DateTimeFormatter
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.FormatStyle
 import kotlin.math.abs
 
 private val TILE_GAP = 8.dp
+
+private data class GridSection(val key: String, val label: Int?, val cards: List<Card>)
 
 /**
  * The card grid, built for one hand: it fills from the bottom, so the most
@@ -140,11 +142,9 @@ fun GridScreen(vm: WalletViewModel) {
     val showRail = favourites.isNotEmpty() && query.isBlank()
     val showNowBar = upNext.isNotEmpty() && query.isBlank()
     val shownDropOffs = remember(dropOffs, query) { dropOffs.filter { CardList.matches(it, query) } }
-    var dropOffHeight by remember { mutableIntStateOf(0) }
-    val dropOffPadding = with(LocalDensity.current) { if (shownDropOffs.isEmpty()) 0.dp else dropOffHeight.toDp() }
     // Most used fills from the bottom-right, under a right thumb; A–Z reads like a page, from the top-left.
     val fromThumb = order == CardOrder.MOST_USED
-    val bottomSpace = 76.dp + (if (showRail) RAIL_HEIGHT + 10.dp else 0.dp) + (if (showNowBar) NOW_BAR_HEIGHT else 0.dp) + dropOffPadding
+    val bottomSpace = 76.dp + (if (showRail) RAIL_HEIGHT + 10.dp else 0.dp) + (if (showNowBar) NOW_BAR_HEIGHT else 0.dp)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Short lists sit at the bottom, so the grid must end above the keyboard or search results hide behind it.
@@ -168,29 +168,28 @@ fun GridScreen(vm: WalletViewModel) {
                         verticalArrangement = Arrangement.spacedBy(TILE_GAP, Alignment.Bottom),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        // Dated cards sit in their own section above the rest; most used order builds from the bottom, so it comes last there.
                         val dated = if (query.isBlank()) comingUp else emptyList()
-                        val tile: @Composable (Card) -> Unit = { card ->
-                            CompositionLocalProvider(LocalLayoutDirection provides ltr) {
-                                GridTile(card, groupSizes[card.id] ?: 1, CardDates.next(card, now), vm, onMenu = { menuFor = card })
+                        val sections = listOf(
+                            GridSection("coming-up", R.string.grid_coming_up, dated),
+                            GridSection("parcel-drop-off", R.string.grid_parcel_drop_off, shownDropOffs),
+                            GridSection("all", R.string.grid_all_cards.takeIf { dated.isNotEmpty() || shownDropOffs.isNotEmpty() }, visible),
+                        ).filter { it.cards.isNotEmpty() }
+                        // Reverse the emission order with reverseLayout so headings stay above their tiles.
+                        for (section in if (fromThumb) sections.asReversed() else sections) {
+                            val heading = {
+                                section.label?.let { label ->
+                                    item(span = { GridItemSpan(maxLineSpan) }, key = "${section.key}-title") {
+                                        CompositionLocalProvider(LocalLayoutDirection provides ltr) { SectionTitle(stringResource(label)) }
+                                    }
+                                }
                             }
-                        }
-                        val section: (String, Int) -> Unit = { key, label ->
-                            item(span = { GridItemSpan(maxLineSpan) }, key = key) {
-                                CompositionLocalProvider(LocalLayoutDirection provides ltr) { SectionTitle(stringResource(label)) }
+                            if (!fromThumb) heading()
+                            items(section.cards, key = { it.id }) { card ->
+                                CompositionLocalProvider(LocalLayoutDirection provides ltr) {
+                                    GridTile(card, groupSizes[card.id] ?: 1, now, vm, onMenu = { menuFor = card })
+                                }
                             }
-                        }
-                        val datedBlock = {
-                            section("coming-up-title", R.string.grid_coming_up)
-                            items(dated, key = { "dated-" + it.id }) { tile(it) }
-                            if (visible.isNotEmpty()) section("all-title", R.string.grid_all_cards)
-                        }
-                        if (dated.isNotEmpty() && !fromThumb) datedBlock()
-                        items(visible, key = { it.id }) { tile(it) }
-                        if (dated.isNotEmpty() && fromThumb) {
-                            if (visible.isNotEmpty()) section("all-title", R.string.grid_all_cards)
-                            items(dated, key = { "dated-" + it.id }) { tile(it) }
-                            section("coming-up-title", R.string.grid_coming_up)
+                            if (fromThumb) heading()
                         }
                         if (archivedMatches.isNotEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "archive-matches") {
@@ -209,16 +208,10 @@ fun GridScreen(vm: WalletViewModel) {
                 }
             }
             if (showRail) FavouritesRail(favourites, onOpen = vm::openCard, onMenu = { menuFor = it }, onArrange = vm::arrangeFavourites)
-            if (shownDropOffs.isNotEmpty()) {
-                DropOffRail(
-                    shownDropOffs, now.toLocalDate(), vm::openCard, onMenu = { menuFor = it },
-                    modifier = Modifier.onSizeChanged { dropOffHeight = it.height },
-                )
-            }
             BottomBar(
                 query = query,
                 onQuery = { vm.query.value = it },
-                onOpenFirst = { (visible.firstOrNull() ?: shownDropOffs.firstOrNull() ?: archivedMatches.firstOrNull())?.let { vm.openCard(it.id) } },
+                onOpenFirst = { (shownDropOffs.firstOrNull() ?: visible.firstOrNull() ?: archivedMatches.firstOrNull())?.let { vm.openCard(it.id) } },
                 onMore = { more = true },
                 onAdd = vm::startScan,
                 modifier = Modifier,
@@ -247,62 +240,6 @@ private val NOW_BAR_GAP = 8.dp
 
 // The capsule (a 40 dp badge with 6 dp around it) plus the gap below it.
 private val NOW_BAR_HEIGHT = 52.dp + NOW_BAR_GAP
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun DropOffRail(cards: List<Card>, today: LocalDate, onOpen: (String) -> Unit, onMenu: (Card) -> Unit, modifier: Modifier) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING).padding(top = 6.dp),
-    ) {
-        Column(Modifier.padding(vertical = 6.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.grid_drop_offs), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.grid_drop_off_count, cards.size), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(4.dp))
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val tileWidth = (maxWidth * 0.43f).coerceIn(144.dp, 196.dp)
-                LazyRow(
-                    reverseLayout = true,
-                    contentPadding = PaddingValues(horizontal = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                ) {
-                    items(cards, key = { it.id }) { card ->
-                        Column(
-                            Modifier.width(tileWidth).clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .combinedClickable(role = Role.Button, onClick = { onOpen(card.id) }, onLongClick = { onMenu(card) })
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(card.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            DropOffLabel(ParcelReturns.carrier(card.details) ?: stringResource(R.string.grid_drop_off_no_carrier))
-                            val deadline = card.expires
-                            DropOffLabel(
-                                deadline?.let { stringResource(R.string.return_drop_off_by, dropOffDate(it, today)) }
-                                    ?: stringResource(R.string.grid_drop_off_no_deadline),
-                                urgent = deadline != null && !deadline.date.isAfter(today.plusDays(2)),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DropOffLabel(label: String, urgent: Boolean = false) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (urgent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        contentColor = if (urgent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
-        Text(label, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
-    }
-}
 
 @Composable
 private fun dropOffDate(deadline: DayTime, today: LocalDate): String {
@@ -576,14 +513,21 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun GridTile(card: Card, count: Int, date: CardDate?, vm: WalletViewModel, onMenu: () -> Unit) {
+private fun GridTile(card: Card, count: Int, now: LocalDateTime, vm: WalletViewModel, onMenu: () -> Unit) {
+    val parcel = card.kind == CardKind.PARCEL_RETURN
+    val today = now.toLocalDate()
+    val deadline = card.expires.takeIf { parcel }
     CardTile(
         name = card.name,
         count = count,
-        date = date,
+        date = if (parcel) deadline?.let { CardDate(DateKind.ENDS, it, if (it.date.isAfter(today.plusDays(7))) DateTone.PLAIN else DateTone.WARN) }
+            else CardDates.next(card, now),
+        subtitle = if (parcel) ParcelReturns.carrier(card.details) ?: stringResource(R.string.grid_drop_off_no_carrier) else null,
+        dateLabel = if (parcel) deadline?.let { stringResource(R.string.return_drop_off_by, dropOffDate(it, today)) }
+            ?: stringResource(R.string.grid_drop_off_no_deadline) else null,
         color = card.color,
         kind = card.kind,
-        pinned = card.pinned,
+        pinned = card.pinned && !parcel,
         locked = card.locked,
         modifier = Modifier
             .fillMaxWidth()

@@ -13,6 +13,11 @@ data class ScreenshotLine(val text: String, val bounds: ScreenshotBounds)
 class ReturnScreenshot(private val lines: List<ScreenshotLine>, width: Int) {
     private val gutter = (width / 24).coerceAtLeast(8)
 
+    /** A wide split-pane screen has multiple lines wholly in each side of the divide. */
+    fun hasSplitAt(divide: Int): Boolean = lines.count { it.bounds.right < divide } >= 3 &&
+        lines.count { it.bounds.left > divide } >= 2 &&
+        lines.count { it.bounds.left < divide - gutter && it.bounds.right > divide + gutter } <= 1
+
     /** Returns the code's own region. Side-by-side codes in one region require manual selection of details. */
     fun around(code: ScreenshotBounds, otherCodes: List<ScreenshotBounds>): String? {
         val panes = panes()

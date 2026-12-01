@@ -89,6 +89,7 @@
     <string name="form_return_code">Drop-off code · %s</string>
     <string name="form_return_carrier">Carrier (optional)</string>
     <string name="form_return_deadline">Drop off by</string>
+    <string name="form_return_instructions">Drop-off instructions</string>
     <string name="form_shop_return">%s return</string>
     <string name="form_return_add_instructions">Add instructions screenshot</string>
     <string name="form_format">Code type</string>
@@ -175,8 +176,7 @@
     <string name="return_drop_off_by">Drop off by %s</string>
     <string name="when_from">From %s</string>
     <string name="grid_coming_up">Coming up</string>
-    <string name="grid_drop_offs">Drop-offs</string>
-    <string name="grid_drop_off_count">%d</string>
+    <string name="grid_parcel_drop_off">Parcel drop-off</string>
     <string name="grid_drop_off_no_carrier">Carrier unknown</string>
     <string name="grid_drop_off_no_deadline">Deadline unknown</string>
     <string name="grid_all_cards">All cards</string>

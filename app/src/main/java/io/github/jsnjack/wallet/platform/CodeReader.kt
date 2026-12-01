@@ -16,6 +16,7 @@ import io.github.jsnjack.wallet.core.ReturnFacts
 import io.github.jsnjack.wallet.core.ReturnScreenshot
 import io.github.jsnjack.wallet.core.ReturnText
 import io.github.jsnjack.wallet.core.ScreenshotBounds
+import io.github.jsnjack.wallet.core.ScreenshotLine
 import zxingcpp.BarcodeReader
 import zxingcpp.BarcodeReader.Result as Barcode
 import java.io.File
@@ -87,23 +88,45 @@ class CodeReader(liveCamera: Boolean) {
     }
 
     /** Reads codes and optionally their surrounding return text. Throws [IOException] when the file cannot be opened. */
-    suspend fun readImage(context: Context, uri: Uri, recognizeReturns: Boolean = true, explicitReturn: Boolean = false): FileReadResult {
+    suspend fun readImage(context: Context, uri: Uri): FileReadResult {
         val bitmap = decode(context, uri)
         return try {
             val found = read(bitmap)
-            val facts = if (recognizeReturns && found.any { it.format.toCodeFormat() != null }) {
-                val screenshot = ReturnScreenshot(ReturnImageText.lines(bitmap), bitmap.width)
-                found.associateWith { code ->
-                    val otherCodes = found.filter { it.text != code.text }.map { it.bounds() }
-                    screenshot.around(code.bounds(), otherCodes)?.let { ReturnText.read(it, explicit = explicitReturn) }
-                }
-            } else {
-                emptyMap()
-            }
+            val facts = returnSuggestions(bitmap, found.filter { it.format.toCodeFormat() != null })
             summarize(found.map { 0 to it }, returnFacts = facts)
         } finally {
             bitmap.recycle()
         }
+    }
+
+    private suspend fun returnSuggestions(bitmap: Bitmap, codes: List<Barcode>): Map<Barcode, ReturnFacts?> {
+        if (codes.isEmpty()) return emptyMap()
+        val screenshot = ReturnScreenshot(ReturnImageText.lines(bitmap), bitmap.width)
+        val suggestions = codes.associateWith { code ->
+            val others = codes.filter { it.text != code.text }.map { it.bounds() }
+            screenshot.around(code.bounds(), others)?.let { ReturnText.read(it, explicit = true) }
+        }.toMutableMap()
+        // A wide mail app can show a text-heavy inbox beside the open message. OCR the message separately
+        // to keep a bad full-screen reading or a merged line from discarding the fields around the QR.
+        val divide = bitmap.width * 3 / 8
+        val right = codes.filter { it.bounds().x >= divide }
+        if (bitmap.width * 3 < bitmap.height * 4 || right.map { it.text }.distinct().size != 1 ||
+            right.any { it.bounds().left < bitmap.width * 2 / 5 }
+        ) return suggestions
+        val split = screenshot.hasSplitAt(divide)
+        if (!split && right.any { suggestions[it]?.recognizedReturn == true }) return suggestions
+        val pane = Bitmap.createBitmap(bitmap, divide, 0, bitmap.width - divide, bitmap.height)
+        try {
+            val lines = ReturnImageText.lines(pane)
+            val ordered = lines.sortedWith(compareBy<ScreenshotLine> { it.bounds.top }.thenBy { it.bounds.left })
+            val isolated = ReturnText.read(ordered.joinToString("\n") { it.text }, explicit = true)
+            for (code in right) {
+                if (isolated?.recognizedReturn == true || (suggestions[code] == null && isolated != null)) suggestions[code] = isolated
+            }
+        } finally {
+            pane.recycle()
+        }
+        return suggestions
     }
 
     /** Reads an extra screenshot for the return with [code]. A different visible QR requires its own card. */
@@ -113,12 +136,10 @@ class CodeReader(liveCamera: Boolean) {
             val found = read(bitmap)
             val match = found.firstOrNull { it.text == code }
             if (match == null && found.any { it.format.toCodeFormat()?.square == true }) return null
-            val screenshot = ReturnScreenshot(ReturnImageText.lines(bitmap), bitmap.width)
             if (match == null) {
-                screenshot.instructions()
+                ReturnScreenshot(ReturnImageText.lines(bitmap), bitmap.width).instructions()
             } else {
-                screenshot.around(match.bounds(), found.filter { it.text != code }.map { it.bounds() })
-                    ?.let { ReturnText.read(it, explicit = true) }
+                returnSuggestions(bitmap, found)[match]
             }
         } finally {
             bitmap.recycle()

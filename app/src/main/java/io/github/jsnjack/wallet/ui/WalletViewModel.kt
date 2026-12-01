@@ -445,14 +445,14 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     // The form for [code]: what its barcode says, then its page's text, then the hint for a name.
     private fun draftFor(code: ReadCode, nameHint: String?, pages: List<String?>, today: LocalDate, forReturn: Boolean): CardDraft {
+        val returnFacts = code.returnFacts ?: pages.getOrNull(code.page)?.let { ReturnText.read(it, explicit = true) }
         val scanned = if (forReturn) {
             val draft = CardDraft(code = code.text, format = code.format, formatChosen = true, kind = CardKind.PARCEL_RETURN)
-            val facts = code.returnFacts ?: pages.getOrNull(code.page)?.let { ReturnText.read(it, explicit = true) }
-            facts?.fill(draft, ::shopReturnName) ?: draft
+            returnFacts?.fill(draft, ::shopReturnName) ?: draft
         } else {
             val file = pages.filterNotNull().joinToString("\n").ifBlank { null }
             val facts = TicketText.readPage(pages.getOrNull(code.page), file, today, code.text)
-            CardDraft.scanned(code.text, code.format, today).copy(altFormat = code.altFormat)
+            CardDraft.scanned(code.text, code.format, today).copy(altFormat = code.altFormat, returnSuggestion = returnFacts)
                 .let { draft -> facts?.let(draft::withTicket) ?: draft }
         }
         val hint = nameHint?.lineSequence()?.firstOrNull()?.trim()?.take(MAX_NAME_HINT).orEmpty()
@@ -488,7 +488,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                     isPdf(bytes) -> handleRead(withContext(Dispatchers.IO) { CodeReader(liveCamera = false).readPdf(context, bytes) }, nameHint, forReturn)
                     else -> {
                         val read = withContext(Dispatchers.Default) {
-                            CodeReader(liveCamera = false).readImage(context, uri, explicitReturn = forReturn)
+                            CodeReader(liveCamera = false).readImage(context, uri)
                         }
                         handleRead(read, nameHint, forReturn)
                     }
@@ -526,7 +526,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 val reader = CodeReader(liveCamera = false)
                 uris.map { uri ->
                     try {
-                        reader.readImage(getApplication(), uri, recognizeReturns = fromShare)
+                        reader.readImage(getApplication(), uri)
                     } catch (e: IOException) {
                         Log.w(LOG_TAG, "screenshot import skipped one image: ${e.message}")
                         null
@@ -544,7 +544,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
             busy.value = false
             val found = results.filterIsInstance<FileReadResult.Found>()
             val drafts = found.mapNotNull { image ->
-                image.codes.singleOrNull()?.let { code -> draftFor(code, null, emptyList(), today, forReturn = code.returnFacts != null) }
+                image.codes.singleOrNull()?.let { code -> draftFor(code, null, emptyList(), today, forReturn = code.returnFacts?.recognizedReturn == true) }
             }
             val missing = uris.size - found.size
             val ambiguous = found.size - drafts.size
@@ -561,7 +561,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     private suspend fun handleRead(result: FileReadResult, nameHint: String?, forReturn: Boolean) {
         when (result) {
             is FileReadResult.Found -> {
-                val selection = ImportChoices(result, nameHint, forReturn || result.codes.any { it.returnFacts != null })
+                val selection = ImportChoices(result, nameHint, forReturn || result.codes.any { it.returnFacts?.recognizedReturn == true })
                 val code = selection.codes.singleOrNull()
                 if (code != null) showReadCode(code, nameHint, result.pages, selection.forReturn)
                 else choices.value = selection
@@ -599,6 +599,16 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     }
 
     private fun shopReturnName(shop: String): String = getApplication<Application>().getString(R.string.form_shop_return, shop)
+
+    /** Changes the form kind and fills missing return fields from the screenshot already read. */
+    fun selectKind(kind: CardKind) = updateDraft { draft ->
+        val selected = draft.withKind(kind)
+        if (kind == CardKind.PARCEL_RETURN && draft.kind != kind && selected.returnSuggestion != null) {
+            selected.returnSuggestion.fill(selected.copy(returnSuggestion = null), ::shopReturnName)
+        } else {
+            selected
+        }
+    }
 
     private fun openFormFromOutside(incoming: CardDraft) {
         val top = _stack.value.lastOrNull()

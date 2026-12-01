@@ -75,11 +75,14 @@
     .demo-main {
       flex: 1;
       min-height: 0;
+      overflow-y: auto;
+      padding-inline: 0.1rem;
+    }
+    .demo-main > div { margin-block-end: 0.7rem; }
+    .demo-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-content: end;
       gap: 0.45rem;
-      overflow: hidden;
     }
     .demo-loyalty, .demo-favourite {
       position: relative;
@@ -92,7 +95,7 @@
       font-size: 0.77rem;
       font-weight: 650;
     }
-    .demo-loyalty { min-height: 2rem; }
+    .demo-loyalty { aspect-ratio: 1.6; box-sizing: border-box; }
     .demo-loyalty:nth-child(2n), .demo-favourite:nth-child(2n) { background: var(--bunk-bg); }
     .demo-monogram {
       position: absolute;
@@ -126,34 +129,20 @@
     }
     .demo-favourites { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
     .demo-favourite { min-height: 2.45rem; }
-    .demo-dropoffs {
-      border: 1px solid var(--bunk-border);
-      border-radius: 1.05rem;
-      background: var(--bunk-bg);
-      padding: 0.45rem 0.39rem 0.25rem;
-    }
-    .demo-carousel { display: flex; direction: rtl; overflow-x: auto; gap: 0.32rem; scroll-snap-type: x mandatory; padding: 0.1rem; }
     .demo-phone .demo-return-card {
-      direction: ltr;
-      flex: 0 0 max(43%, 7.3rem);
-      box-sizing: border-box;
-      display: grid;
-      align-content: start;
-      justify-items: start;
-      gap: 0.2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
       min-width: 0;
       margin: 0;
-      padding: 0.4rem 0.42rem;
-      border: 1px solid var(--bunk-border);
-      border-radius: 0.75rem;
-      background: var(--demo-panel);
+      padding: 0.45rem 0.55rem;
+      border-radius: 0.85rem;
+      background: var(--demo-tint);
       text-align: start;
-      white-space: normal;
-      scroll-snap-align: start;
     }
-    .demo-phone .demo-return-card:hover, .demo-phone .demo-return-card:focus-visible { background: var(--demo-tint); }
     .demo-return-card strong { display: block; font-size: 0.8rem; }
-    .demo-return-name { font-size: 0.69rem; min-height: 1.8em; }
+    .demo-return-name { font-size: 0.69rem; }
+    .demo-return-card > .demo-chip { margin-top: auto; }
     .demo-chip {
       display: inline-block;
       max-inline-size: 100%;
@@ -271,11 +260,16 @@
           <div class="import-fields">
             <label>Card name <input type="text" data-import-name placeholder="Shop and item"></label>
             <label>Carrier <input type="text" data-import-carrier placeholder="Carrier from the instructions"></label>
+            <div class="demo-actions" role="group" aria-label="Common carriers">
+              <button type="button" data-carrier="DHL">DHL</button><button type="button" data-carrier="PostNL">PostNL</button>
+              <button type="button" data-carrier="UPS">UPS</button><button type="button" data-carrier="DPD">DPD</button>
+              <button type="button" data-carrier="GLS">GLS</button><button type="button" data-carrier="InPost">InPost</button>
+            </div>
             <label>Drop off by <input type="date" data-import-deadline><small class="import-muted" data-date-source></small></label>
             <label>Drop-off instructions <textarea data-import-notes rows="3" placeholder="Location, packaging or parcel count"></textarea></label>
             <label>Return reference <input type="text" data-import-reference placeholder="Optional"></label>
           </div>
-          <div class="import-result" aria-label="Drop-offs card preview">
+          <div class="import-result" aria-label="Parcel drop-off card preview">
             <strong data-preview-name></strong>
             <div class="demo-actions">
               <span class="demo-chip" data-preview-carrier></span>
@@ -295,19 +289,30 @@
   </ul>
   <p>The prototype uses redacted email text. In Android, the barcode reader decodes the code and the bundled Latin model from Google ML Kit reads the text on the device. Wallet saves the selected code and reviewed fields and uses the screenshot only during import. <a href="https://developers.google.com/ml-kit/vision/text-recognition/v2/android">Android text recognition</a> · <a href="https://developers.google.com/ml-kit/terms">ML Kit data handling</a></p>
 
-  <h2 id="dropoffs-prototype">Drop-offs below Favourites</h2>
-  <p>Pending returns have their own row directly below Favourites, within reach of the bottom bar. Each card shows its carrier and last day for drop-off.</p>
+  <h2 id="dropoffs-prototype">Parcel drop-off in the main grid</h2>
+  <p>Pending returns sit between Coming up and All cards. They use the same tiles as the other cards, with the carrier under the parcel name and the deadline in the date pill.</p>
   <div class="return-demo" id="return-demo">
     <div class="demo-phone" role="group" aria-label="Interactive Wallet screen">
       <div class="demo-home" data-home>
         <div class="demo-header"><strong>Wallet</strong><span>10 cards</span></div>
         <div class="demo-main" aria-label="Card grid">
-          <div class="demo-loyalty">Decathlon<span class="demo-monogram" aria-hidden="true">D</span></div>
-          <div class="demo-loyalty">HEMA<span class="demo-monogram" aria-hidden="true">H</span></div>
-          <div class="demo-loyalty">IKEA Family<span class="demo-monogram" aria-hidden="true">IK</span></div>
-          <div class="demo-loyalty">Library<span class="demo-monogram" aria-hidden="true">L</span></div>
-          <div class="demo-loyalty">Museumkaart<span class="demo-monogram" aria-hidden="true">M</span></div>
-          <div class="demo-loyalty">NS<span class="demo-monogram" aria-hidden="true">NS</span></div>
+          <div>
+            <div class="demo-section-label">Coming up</div>
+            <div class="demo-grid"><div class="demo-loyalty">AMS → LIS<span class="demo-monogram" aria-hidden="true">✈</span></div></div>
+          </div>
+          <div data-dropoffs>
+            <div class="demo-section-label" id="demo-dropoffs-label">Parcel drop-off</div>
+            <div class="demo-grid" role="group" aria-labelledby="demo-dropoffs-label" data-cards></div>
+          </div>
+          <div>
+            <div class="demo-section-label">All cards</div>
+            <div class="demo-grid">
+              <div class="demo-loyalty">Decathlon<span class="demo-monogram" aria-hidden="true">D</span></div>
+              <div class="demo-loyalty">HEMA<span class="demo-monogram" aria-hidden="true">H</span></div>
+              <div class="demo-loyalty">IKEA Family<span class="demo-monogram" aria-hidden="true">IK</span></div>
+              <div class="demo-loyalty">Library<span class="demo-monogram" aria-hidden="true">L</span></div>
+            </div>
+          </div>
         </div>
         <div class="demo-up-next"><span aria-hidden="true">✈</span><div><small>Departs tomorrow</small><strong>KL 1691 · AMS → LIS</strong></div></div>
         <div data-favourites>
@@ -317,10 +322,6 @@
             <div class="demo-favourite">Jumbo<span class="demo-monogram" aria-hidden="true">J</span></div>
             <div class="demo-favourite">Albert Heijn<span class="demo-monogram" aria-hidden="true">AH</span></div>
           </div>
-        </div>
-        <div class="demo-dropoffs" data-dropoffs>
-          <div class="demo-section-label"><span id="demo-dropoffs-label">Drop-offs</span><span data-count></span></div>
-          <div class="demo-carousel" role="group" aria-labelledby="demo-dropoffs-label" data-cards></div>
         </div>
         <div class="demo-actions demo-feedback" data-feedback hidden>
           <span role="status" data-status></span><button type="button" data-undo>Undo</button>
@@ -341,11 +342,10 @@
         <button type="button" data-scenario="none" aria-pressed="false">None</button>
         <button type="button" data-scenario="no-favourites" aria-pressed="false">No favourites</button>
       </div>
-      <p>Tap a card to open its code preview. Swipe the row or use Tab to reach the next card. Try <strong>Mark dropped off</strong> to see the row update.</p>
+      <p>Scroll the grid, then tap a return to open its code. Try <strong>Mark dropped off</strong> to see the section update.</p>
       <ul>
-        <li>The closest deadline sits by your right thumb. Cards without a deadline follow the dated ones.</li>
-        <li>Pending returns live in this row. Search still finds them by shop, parcel or carrier.</li>
-        <li>Finished and expired returns go to <strong>Archive → Returns</strong>. The row disappears when there’s nothing to drop off.</li>
+        <li>Cards with deadlines appear first. Search finds returns by shop, parcel or carrier.</li>
+        <li>Finished and expired returns go to <strong>Archive → Returns</strong>. The section disappears when there’s nothing to drop off.</li>
       </ul>
     </div>
   </div>
@@ -354,10 +354,10 @@
   <div class="bunk-steps">
     <section data-title="Save">
       <p>Open the QR code in the retailer’s email or app. Share the downloaded image or PDF to Wallet, or share a screenshot that shows the complete code. Choose <strong>Parcel return</strong> in the save form or code chooser. You can also use <strong>More → Add parcel return</strong> to pick the file. If several codes appear, match the previews with the shop’s instructions. Wallet’s camera can also read the code from another screen.</p>
-      <p>Review the name, carrier and <strong>Drop off by</strong> date filled from the image. Use <strong>Add instructions screenshot</strong> if the shop put details on another screen. A short note can hold the package number or packing instructions. The code and a name are enough to save.</p>
+      <p>Review the name, carrier and <strong>Drop off by</strong> date filled from the image. Tap a carrier chip or type a carrier when needed. Use <strong>Add instructions screenshot</strong> if the shop put details on another screen. The code and a name are enough to save.</p>
     </section>
     <section data-title="Show">
-      <p>Open the card from <strong>Drop-offs</strong> below Favourites, or search for the retailer, item or carrier. The row shows the nearest deadline on the right. The code opens on the existing white panel with the familiar <strong>Full brightness</strong> and <strong>Larger code</strong> controls.</p>
+      <p>Open the card from <strong>Parcel drop-off</strong> between Coming up and All cards, or search for the retailer, item or carrier. The code opens on a white panel with <strong>Full brightness</strong> and <strong>Larger code</strong>.</p>
       <div class="example-card" aria-label="Example return card">
         <p><strong>Zalando · Running shoes</strong></p>
         <p class="meta">DHL eCommerce · Drop off by Friday</p>
@@ -387,7 +387,7 @@
       <tr><td>Several packages or barcodes</td><td>Keep one card per instructed drop-off code and let the name identify the parcel. Two Amazon parcels can sit side by side even when their deadlines match. The chooser lets you select the code shown in the instructions, since a PDF can also carry a tracking barcode or another package’s code.</td></tr>
       <tr><td>Same code imported twice</td><td>Offer to open the existing return when its exact decoded contents and barcode format match, including returns in Archive. A newly issued code stays distinct, even if the shop, parcel name and date match. If the shop cancels or replaces a code, delete the old card or edit it with the replacement and its deadline.</td></tr>
       <tr><td>Missing or conflicting deadlines</td><td>Leave the date blank when the instructions give you no concrete deadline. Use the earlier date if the shop gives both a last day to send the parcel and a code expiry. A date shown without a time includes that whole day. Wallet uses the date you enter and leaves the carrier’s actual validity check to the scanner.</td></tr>
-      <tr><td>Due soon, dropped off or past due</td><td>Order the <strong>Drop-offs</strong> row by deadline and post the day-before reminder when notifications are enabled. Keep reminder text generic on the lock screen and clear it when a card is dropped off or its deadline changes. After the deadline, move the card to Archive with <strong>Deadline passed</strong>. Keep it viewable there so you can review or correct the date.</td></tr>
+      <tr><td>Due soon, dropped off or past due</td><td>Order <strong>Parcel drop-off</strong> by deadline and post the day-before reminder when notifications are enabled. Keep reminder text generic on the lock screen and clear it when a card is dropped off or its deadline changes. After the deadline, move the card to Archive with <strong>Deadline passed</strong>. Keep it viewable there so you can review or correct the date.</td></tr>
       <tr><td>Unclear or unreadable source</td><td>Retry with a clear crop that includes the whole code and its white border. For a link shared from a browser or a printed label with no printerless code, use the original retailer instructions to get the digital code. Keep the original message handy for packing details, replacement codes and receipt lookup.</td></tr>
     </tbody>
   </table>
@@ -522,6 +522,13 @@
       fillDraft();
     });
     find('include-extra').addEventListener('change', fillDraft);
+    for (const carrier of root.querySelectorAll('[data-carrier]')) {
+      carrier.addEventListener('click', () => {
+        const field = find('import-carrier');
+        field.value = carrier.dataset.carrier;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
     root.querySelector('.import-fields').addEventListener('input', (event) => {
       editedFields.add(event.target);
       if (event.target === find('import-deadline')) find('date-source').textContent = '';
@@ -563,12 +570,14 @@
 
     function render() {
       find('dropoffs').hidden = active.length === 0;
-      find('count').textContent = String(active.length);
       cards.replaceChildren(...active.map((parcel) => {
-        const button = element('button', 'demo-return-card', '');
+        const button = element('button', 'demo-loyalty demo-return-card', '');
         button.type = 'button';
         button.dataset.parcel = parcel.id;
-        button.append(element('strong', '', parcel.retailer), element('span', 'demo-return-name', parcel.name), ...labels(parcel));
+        const [carrier, date] = labels(parcel);
+        const monogram = element('span', 'demo-monogram', parcel.retailer[0]);
+        monogram.setAttribute('aria-hidden', 'true');
+        button.append(monogram, element('strong', '', `${parcel.retailer} · ${parcel.name}`), element('span', 'demo-return-name', carrier.textContent), date);
         button.addEventListener('click', () => open(parcel));
         return button;
       }));
@@ -604,7 +613,6 @@
         render();
         close();
         button.focus({ preventScroll: true });
-        cards.scrollLeft = 0;
       });
     }
     find('close').addEventListener('click', close);

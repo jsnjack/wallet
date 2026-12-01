@@ -85,6 +85,8 @@ fun CardTile(
     large: Boolean = false,
     count: Int = 1,
     date: CardDate? = null,
+    subtitle: String? = null,
+    dateLabel: String? = null,
 ) {
     val content = Color(CardLooks.contentColor(color))
     val ghost = if (content == Color.White) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.16f)
@@ -132,11 +134,18 @@ fun CardTile(
                     val members = if (kind == CardKind.BOARDING_PASS) R.plurals.tile_passengers else R.plurals.tile_tickets
                     Text(pluralStringResource(members, count, count), color = content.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
                 }
+                if (subtitle != null) {
+                    Text(subtitle, color = content, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (pinned) Badge(R.drawable.ic_star_filled, stringResource(R.string.badge_favourite), content)
             if (locked) Badge(R.drawable.ic_lock_filled, stringResource(R.string.badge_locked), content)
         }
-        date?.let { DateChip(it, Modifier.align(Alignment.BottomStart).padding(start = if (large) 14.dp else 10.dp, bottom = if (large) 12.dp else 9.dp)) }
+        val chip = dateLabel ?: date?.let { whenText(it) }
+        if (chip != null) {
+            val side = if (large) 14.dp else 10.dp
+            DateChip(chip, date?.tone ?: DateTone.PLAIN, Modifier.align(Alignment.BottomStart).padding(start = side, end = side, bottom = if (large) 12.dp else 9.dp))
+        }
     }
 }
 
@@ -145,19 +154,20 @@ fun CardTile(
  * for an end within a week, faint for a card not valid yet, dark otherwise.
  */
 @Composable
-fun DateChip(date: CardDate, modifier: Modifier = Modifier) {
-    val (background, text) = when (date.tone) {
+private fun DateChip(label: String, tone: DateTone, modifier: Modifier) {
+    val (background, text) = when (tone) {
         DateTone.NOW -> Color.White to colorResource(R.color.accent_on_white)
         DateTone.WARN -> colorResource(R.color.chip_warn) to colorResource(R.color.chip_warn_text)
         DateTone.WAIT -> Color.White.copy(alpha = 0.28f) to Color.White
         DateTone.PLAIN -> Color.Black.copy(alpha = 0.30f) to Color.White
     }
     Text(
-        whenText(date),
+        label,
         color = text,
         fontSize = 11.sp,
         fontWeight = FontWeight.ExtraBold,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }

@@ -33,13 +33,14 @@ shows, or delete it. Favourites sit in a strip above the search bar and stay
 where you put them: long-press one and drag it sideways to move it. The app
 icon's long-press menu and the widget list them in the same order.
 
-Pending parcel returns have a **Drop-offs** row below Favourites. Each card
-shows its carrier and last day for drop-off. Earlier deadlines are on the
-right, and undated returns follow them. Share a return screenshot to Wallet
+Pending returns appear under **Parcel drop-off** in the main grid, between
+Coming up and All cards. Each card shows its carrier and last day for
+drop-off. Dated returns come first. Share a return screenshot to Wallet
 or use **More → Add parcel return**. Wallet reads the QR and fills in details
 it can identify in the open email, on the device. Review the fields before
-saving. Use **Add instructions screenshot** to fill missing details from a
-second screen. After the carrier accepts the parcel, tap **Mark dropped off**
+saving. Tap a carrier chip or type a carrier when needed. Use **Add
+instructions screenshot** to fill missing details from a second screen. After
+the carrier accepts the parcel, tap **Mark dropped off**
 to move it to **Archive → Returns**.
 
 Share (in that menu or at the bottom of a code) sends a picture of the code

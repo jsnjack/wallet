@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -93,6 +94,7 @@ private val STARTING_KINDS = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD, CardKin
 private val PIN_KINDS = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD)
 private val DETAIL_KINDS = setOf(CardKind.TICKET, CardKind.BOARDING_PASS, CardKind.OTHER)
 private val CHECKED_FORMATS = setOf(CodeFormat.EAN_13, CodeFormat.EAN_8, CodeFormat.UPC_A)
+private val RETURN_CARRIERS = listOf("DHL", "PostNL", "UPS", "DPD", "GLS", "InPost")
 
 /** New-card and edit form; its fields follow the kind of card. */
 @Composable
@@ -167,6 +169,13 @@ fun CardFormScreen(vm: WalletViewModel) {
                     }
                 }
             }
+            if (current.kind == CardKind.PARCEL_RETURN) {
+                ParcelReturnFields(current, update)
+                TextButton(
+                    enabled = !busy,
+                    onClick = { instructions.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                ) { Text(stringResource(R.string.form_return_add_instructions)) }
+            }
             WalletField(
                 value = current.code,
                 onValueChange = { code -> update { it.withCode(code) } },
@@ -189,24 +198,20 @@ fun CardFormScreen(vm: WalletViewModel) {
             }
             SectionLabel(stringResource(R.string.form_kind))
             val kindLabels = CardKind.entries.associateWith { stringResource(kindLabel(it)) }
-            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }) { kind -> update { it.withKind(kind) } }
+            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }, vm::selectKind)
 
             KindFields(current, showProblem && problem == DraftProblem.BALANCE_INVALID, update)
-            if (current.kind == CardKind.PARCEL_RETURN) {
-                TextButton(
-                    enabled = !busy,
-                    onClick = { instructions.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                ) { Text(stringResource(R.string.form_return_add_instructions)) }
-            }
 
             SectionLabel(stringResource(R.string.form_color))
             Swatches(current) { color -> update { it.copy(color = color) } }
-            WalletField(
-                value = current.note,
-                onValueChange = { note -> update { it.copy(note = note) } },
-                label = stringResource(R.string.form_note),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (current.kind != CardKind.PARCEL_RETURN) {
+                WalletField(
+                    value = current.note,
+                    onValueChange = { note -> update { it.copy(note = note) } },
+                    label = stringResource(R.string.form_note),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Group {
                 if (current.kind != CardKind.PARCEL_RETURN) {
                     ToggleRow(stringResource(R.string.form_keep_at_top), current.pinned) { on -> update { it.copy(pinned = on) } }
@@ -248,31 +253,47 @@ fun CardFormScreen(vm: WalletViewModel) {
     }
 }
 
+@Composable
+private fun ParcelReturnFields(draft: CardDraft, update: ((CardDraft) -> CardDraft) -> Unit) {
+    val carrier = ParcelReturns.carrier(draft.details).orEmpty()
+    fun setCarrier(value: String) = update { it.copy(details = ParcelReturns.withCarrier(it.details, value)) }
+
+    WalletField(
+        value = carrier,
+        onValueChange = ::setCarrier,
+        label = stringResource(R.string.form_return_carrier),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    FlowRow(horizontalArrangement = CHIP_GAP, verticalArrangement = CHIP_GAP) {
+        RETURN_CARRIERS.forEach { option ->
+            WalletChip(option, selected = carrier.equals(option, ignoreCase = true), onClick = { setCarrier(option) })
+        }
+    }
+    DayTimeField(stringResource(R.string.form_return_deadline), draft.expires) { value -> update { it.copy(expires = value) } }
+    WalletField(
+        value = draft.note,
+        onValueChange = { note -> update { it.copy(note = note) } },
+        label = stringResource(R.string.form_return_instructions),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 /** Fields that only some kinds of card have: expiry, PIN, balance, event date, flight and details. */
 @Composable
 private fun KindFields(draft: CardDraft, balanceError: Boolean, update: ((CardDraft) -> CardDraft) -> Unit) {
     when (draft.kind) {
         CardKind.TICKET -> DayTimeField(stringResource(R.string.form_event), draft.event) { value -> update { it.copy(event = value) } }
         CardKind.BOARDING_PASS -> FlightFields(draft, update)
-        CardKind.PARCEL_RETURN -> WalletField(
-            value = ParcelReturns.carrier(draft.details).orEmpty(),
-            onValueChange = { carrier -> update { it.copy(details = ParcelReturns.withCarrier(it.details, carrier)) } },
-            label = stringResource(R.string.form_return_carrier),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
-        )
         else -> Unit
     }
     if (draft.kind in STARTING_KINDS || draft.validFrom != null) {
         DayTimeField(stringResource(R.string.form_valid_from), draft.validFrom) { value -> update { it.copy(validFrom = value) } }
     }
     // Any kind can carry an end date from a pass or an earlier kind; it archives the card, so it must be visible.
-    if (draft.kind == CardKind.PARCEL_RETURN || draft.kind in EXPIRING_KINDS || draft.expires != null) {
-        DayTimeField(
-            stringResource(if (draft.kind == CardKind.PARCEL_RETURN) R.string.form_return_deadline else R.string.form_expires),
-            draft.expires,
-        ) { value -> update { it.copy(expires = value) } }
+    if (draft.kind != CardKind.PARCEL_RETURN && (draft.kind in EXPIRING_KINDS || draft.expires != null)) {
+        DayTimeField(stringResource(R.string.form_expires), draft.expires) { value -> update { it.copy(expires = value) } }
     }
     if (draft.kind == CardKind.GIFT_CARD) {
         WalletField(

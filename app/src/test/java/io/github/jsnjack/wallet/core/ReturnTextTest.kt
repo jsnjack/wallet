@@ -104,5 +104,29 @@ class ReturnTextTest {
         assertNotNull(screenshot.around(first, emptyList()))
     }
 
+    @Test
+    fun `recognizes a broken return heading and spaced letters from OCR`() {
+        val facts = ReturnText.read("Zalando\nD H L\nReturn QR code\nRemove or cover the old shipping label.")!!
+        assertTrue(facts.recognizedReturn)
+        assertEquals("DHL", facts.carrier)
+        assertTrue(facts.instructions!!.contains("old shipping label"))
+    }
+
+    @Test
+    fun `preserves a partial screenshot suggestion through state restoration until its code changes`() {
+        val text = "Carrier: Post NL\nReturn deadline: 9 December 2026"
+        val facts = ReturnText.read(text, explicit = true)!!
+        assertFalse(facts.recognizedReturn)
+        assertEquals("PostNL", facts.carrier)
+        val draft = CardDraft(code = "original", returnSuggestion = facts)
+        val restored = DraftJson.decode(DraftJson.encode(listOf(draft))).single()
+        assertEquals(facts, restored.returnSuggestion)
+        val changedKind = restored.withKind(CardKind.PARCEL_RETURN)
+        val filled = restored.returnSuggestion!!.fill(changedKind) { "$it return" }
+        assertEquals(DayTime.parse("2026-12-09"), filled.expires)
+        assertEquals("PostNL", ParcelReturns.carrier(filled.details))
+        assertNull(restored.withCode("different").returnSuggestion)
+    }
+
     private fun line(text: String, left: Int, top: Int, right: Int) = ScreenshotLine(text, ScreenshotBounds(left, top, right, top + 25))
 }

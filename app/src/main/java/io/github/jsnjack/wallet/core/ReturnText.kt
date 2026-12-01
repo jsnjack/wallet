@@ -8,6 +8,7 @@ data class ReturnFacts(
     val deadline: DayTime? = null,
     val instructions: String? = null,
     val reference: String? = null,
+    val recognizedReturn: Boolean = false,
 ) {
     /** Fills empty fields so an instructions screenshot can extend a draft with user edits. */
     fun fill(draft: CardDraft, shopReturnName: (String) -> String): CardDraft {
@@ -45,13 +46,13 @@ data class ReturnFacts(
 
 /** Reads explicit drop-off metadata from the open email or instructions, in English or Dutch. */
 object ReturnText {
-    private val RETURN = Regex("""(?i)\b(return (?:request|code|instructions|by|label|to (?:Amazon|Zalando))|retour(?:code|aanvraag|zending|instructies|label)|retour\s+(?:naar|afgeven)|drop[ -]?off (?:by|deadline|method|point)|(?:send|ship|return)\b[^.!?]{0,40}\bback by)\b""")
+    private val RETURN = Regex("""(?i)\b(return\s+(?:request|(?:QR\s+)?code|instructions|by|label|to (?:Amazon|Zalando))|retour[ -]?(?:code|aanvraag|zending|instructies|label)|retour\s+(?:naar|afgeven)|drop[ -]?off (?:by|deadline|method|point)|(?:send|ship|return)\b[^.!?]{0,40}\bback by)\b""")
     private val SHOP = Regex("""(?i)\b(Amazon(?:\.[a-z.]+)?|Zalando)\b""")
     private val ITEM = Regex("""(?i)^(?:items?|products?|artikel(?:en)?|product(?:en)?)\s*[:·–]\s*(.{2,80})$""")
     private val REFERENCE = Regex("""(?i)^(?:return (?:reference|id|number)|retour(?:referentie|nummer)|RMA)(?:\s*[:·–]\s*|\s+)([a-z0-9][a-z0-9-]{2,39})\s*\.?$""")
-    private val CARRIER = Regex("""(?i)\b(DHL(?:\s+(?:eCommerce|Express|Parcel))?|PostNL|DPD|UPS|GLS|FedEx|bpost|Mondial Relay|InPost)\b""")
+    private val CARRIER = Regex("""(?i)\b(D\s*H\s*L(?:\s+(?:eCommerce|Express|Parcel))?|Post\s?NL|DPD|UPS|GLS|FedEx|bpost|Mondial Relay|InPost)\b""")
     private val CARRIER_LABEL = Regex("""(?i)^(?:carrier|courier|vervoerder|drop[ -]?off method|afgiftemethode)\s*(?:[:·–]|$)""")
-    private val CARRIER_CONTEXT = Regex("""(?i)\b(return (?:code|barcode)|retourcode|service\s?point|pakketautomaat|pakketpunt|drop[ -]?off|drop (?:it|your|the)|afgiftepunt|(?:afgeven|inleveren) bij)\b""")
+    private val CARRIER_CONTEXT = Regex("""(?i)\b(return (?:code|QR code|barcode)|retour[ -]?code|service\s?point|pakketautomaat|pakketpunt|drop[ -]?off|drop (?:it|your|the)|afgiftepunt|(?:afgeven|inleveren) bij)\b""")
     private val CARRIER_EXCLUSION = Regex("""(?i)\b(?:do not use|cannot use|old shipping label|oude verzendlabel)\b""")
     private val DEADLINE = Regex("""(?i)\b(?:drop[ -]?off deadline|drop[ -]?off\b[^.!?]{0,80}?\bby|drop\b[^.!?]{1,60}?\boff by|(?:return|send|ship|post|bring)\b[^.!?]{0,70}?\bby|(?:return|shipping) deadline|retourdeadline|laatste (?:inlever|retour)datum|(?:retourneer|retourzending|geef|verstuur|stuur|breng)\b[^.!?]{0,85}?\buiterlijk|(?:qr[ -]?code|return code|retourcode|code)\b[^.!?]{0,34}?\b(?:expires(?: on)?|valid (?:until|through)|vervalt(?: op)?|geldig (?:tot en met|t/m|tot)))\s*""")
     private val DATE_EXCLUSION = Regex("""(?i)\b(refund(?:ed)?|terugbetal\w*|order date|purchase date|besteld op|gekocht op|issued on|aangemaakt op)\b""")
@@ -61,7 +62,7 @@ object ReturnText {
 
     /** Reads details from the chosen message. [explicit] also accepts a follow-up screen without a return heading. */
     fun read(text: String, explicit: Boolean = false): ReturnFacts? {
-        val lines = text.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+        val lines = text.lineSequence().map { it.trim().replace(WHITESPACE, " ") }.filter(String::isNotEmpty).toList()
         val running = lines.fold(mutableListOf<String>()) { joined, line ->
             val previous = joined.lastOrNull()
             val labelContinues = previous != null && (
@@ -74,16 +75,22 @@ object ReturnText {
             }
             joined
         }
-        if (!explicit && running.none(RETURN::containsMatchIn)) return null
+        val recognized = RETURN.containsMatchIn(running.joinToString("\n"))
+        if (!explicit && !recognized) return null
         val phrases = running.flatMap { it.split(SENTENCES) }
         val shop = SHOP.findAll(text).map { if (it.value.startsWith("Amazon", ignoreCase = true)) "Amazon" else "Zalando" }
             .distinct().toList().singleOrNull()
-        val carrier = phrases.filterNot(CARRIER_EXCLUSION::containsMatchIn)
+        val carrierMentions = phrases.filterNot(CARRIER_EXCLUSION::containsMatchIn)
             .filter { CARRIER_LABEL.containsMatchIn(it) || CARRIER_CONTEXT.containsMatchIn(it) }
             .flatMap { phrase -> CARRIER.findAll(phrase).map { it.value }.toList() }
-            .distinctBy(String::lowercase).let { names ->
-                names.filterNot { name -> names.any { other -> other.startsWith("$name ", ignoreCase = true) } }.singleOrNull()
+        val carrierHeadings = lines.mapIndexedNotNull { index, line ->
+            CARRIER.matchEntire(line)?.value?.takeIf {
+                listOfNotNull(lines.getOrNull(index - 1), lines.getOrNull(index + 1)).any(CARRIER_CONTEXT::containsMatchIn)
             }
+        }
+        val carrier = (carrierMentions + carrierHeadings).map(::carrierName).distinctBy(String::lowercase).let { names ->
+            names.filterNot { name -> names.any { other -> other.startsWith("$name ", ignoreCase = true) } }.singleOrNull()
+        }
         val deadline = phrases.filterNot(DATE_EXCLUSION::containsMatchIn).flatMap { phrase ->
             DEADLINE.findAll(phrase).mapNotNull { TicketText.deadlineValue(phrase.substring(it.range.last + 1)) }.toList()
         }.minByOrNull(DayTime::end)
@@ -96,7 +103,19 @@ object ReturnText {
             deadline = deadline,
             instructions = instructions,
             reference = lines.firstNotNullOfOrNull { REFERENCE.matchEntire(it)?.groupValues?.get(1) },
+            recognizedReturn = recognized,
         )
         return facts.takeUnless { explicit && it == ReturnFacts() }
     }
+
+    private fun carrierName(value: String): String = when (value.replace(" ", "").lowercase()) {
+        "dhl" -> "DHL"
+        "dhlecommerce" -> "DHL eCommerce"
+        "dhlexpress" -> "DHL Express"
+        "dhlparcel" -> "DHL Parcel"
+        "postnl" -> "PostNL"
+        else -> value
+    }
+
+    private val WHITESPACE = Regex("""[\s\p{Zs}]+""")
 }
