@@ -12,3 +12,8 @@
 
 # zxing-cpp builds its result and option classes from native code by name.
 -keep class zxingcpp.** { *; }
+
+# ML Kit's component discovery instantiates these registrars from manifest metadata.
+-keep class com.google.mlkit.** implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+}

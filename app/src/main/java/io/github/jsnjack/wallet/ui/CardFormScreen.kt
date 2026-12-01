@@ -99,6 +99,7 @@ fun CardFormScreen(vm: WalletViewModel) {
     val draft by vm.draft.collectAsStateWithLifecycle()
     val queued by vm.queued.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val screenshotText by vm.screenshotText.collectAsStateWithLifecycle()
     val formKey by vm.formKey.collectAsStateWithLifecycle()
     val current = draft ?: return
     val editing = current.editingId != null
@@ -141,6 +142,20 @@ fun CardFormScreen(vm: WalletViewModel) {
                 large = true,
                 modifier = Modifier.fillMaxWidth(0.5f).align(Alignment.CenterHorizontally),
             )
+            when (screenshotText) {
+                ScreenshotTextStatus.READING -> Text(
+                    stringResource(R.string.form_return_reading_text),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                )
+                ScreenshotTextStatus.UNAVAILABLE -> TextButton(onClick = vm::readScreenshotText) {
+                    Text(stringResource(R.string.form_return_retry_text))
+                }
+                ScreenshotTextStatus.NO_DETAILS -> if (current.kind == CardKind.PARCEL_RETURN) {
+                    Text(stringResource(R.string.form_return_no_details), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                ScreenshotTextStatus.NONE -> Unit
+            }
             WalletField(
                 value = current.name,
                 onValueChange = { name -> update { it.copy(name = name) } },
@@ -188,7 +203,7 @@ fun CardFormScreen(vm: WalletViewModel) {
             }
             SectionLabel(stringResource(R.string.form_kind))
             val kindLabels = CardKind.entries.associateWith { stringResource(kindLabel(it)) }
-            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }) { kind -> update { it.withKind(kind) } }
+            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }, vm::selectKind)
 
             KindFields(current, showProblem && problem == DraftProblem.BALANCE_INVALID, update)
 

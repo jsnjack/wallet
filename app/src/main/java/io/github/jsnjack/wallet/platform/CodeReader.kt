@@ -18,6 +18,28 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
+private const val MAX_IMAGE_SIDE = 2400
+
+/** The same bounded bitmap for barcode and email text recognition. */
+internal fun decodeCodeImage(context: Context, uri: Uri): Bitmap {
+    val source = ImageDecoder.createSource(context.contentResolver, uri)
+    return try {
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val longest = maxOf(info.size.width, info.size.height)
+            if (longest > MAX_IMAGE_SIDE) {
+                val scale = MAX_IMAGE_SIDE.toFloat() / longest
+                decoder.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
+            }
+        }.let { bitmap ->
+            if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap
+            else bitmap.copy(Bitmap.Config.ARGB_8888, false).also { bitmap.recycle() }
+        }
+    } catch (e: ImageDecoder.DecodeException) {
+        throw IOException("image could not be decoded", e)
+    }
+}
+
 /**
  * A code read from the camera, an image or a PDF, in a format the app can
  * draw again. [page] is where in the file it was found (0 for an image);
@@ -34,7 +56,12 @@ sealed interface FileReadResult {
      * it is empty for images. [originalCodes] retains distinct formats for
      * the drop-off chooser, where the format in the instructions matters.
      */
-    data class Found(val codes: List<ReadCode>, val pages: List<String?>, val originalCodes: List<ReadCode>) : FileReadResult
+    data class Found(
+        val codes: List<ReadCode>,
+        val pages: List<String?>,
+        val originalCodes: List<ReadCode>,
+        val rightEmailPane: Boolean = false,
+    ) : FileReadResult
 
     /** Codes were found, but only in formats the app cannot draw. */
     data object Unsupported : FileReadResult
@@ -78,9 +105,16 @@ class CodeReader(liveCamera: Boolean) {
 
     /** Reads every code in the image at [uri]. Throws [IOException] when it cannot be opened. */
     fun readImage(context: Context, uri: Uri): FileReadResult {
-        val bitmap = decode(context, uri)
+        val bitmap = decodeCodeImage(context, uri)
         return try {
-            summarize(read(bitmap).map { 0 to it })
+            val barcodes = read(bitmap)
+            val result = summarize(barcodes.map { 0 to it })
+            if (result is FileReadResult.Found && bitmap.width * 3 >= bitmap.height * 4 &&
+                barcodes.all { code ->
+                    val corners = code.position
+                    minOf(corners.topLeft.x, corners.bottomLeft.x, corners.topRight.x, corners.bottomRight.x) >= bitmap.width * 2 / 5
+                }
+            ) result.copy(rightEmailPane = true) else result
         } finally {
             bitmap.recycle()
         }
@@ -149,22 +183,6 @@ class CodeReader(liveCamera: Boolean) {
         return FileReadResult.Found(kept, pages, codes.distinctBy { it.text to it.format })
     }
 
-    private fun decode(context: Context, uri: Uri): Bitmap {
-        val source = ImageDecoder.createSource(context.contentResolver, uri)
-        return try {
-            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val longest = maxOf(info.size.width, info.size.height)
-                if (longest > MAX_IMAGE_SIDE) {
-                    val scale = MAX_IMAGE_SIDE.toFloat() / longest
-                    decoder.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
-                }
-            }.let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }
-        } catch (e: ImageDecoder.DecodeException) {
-            throw IOException("image could not be decoded", e)
-        }
-    }
-
     private fun BarcodeReader.Format.toCodeFormat(): CodeFormat? = when (this) {
         BarcodeReader.Format.QR_CODE, BarcodeReader.Format.QR_CODE_MODEL_1, BarcodeReader.Format.QR_CODE_MODEL_2,
         BarcodeReader.Format.MICRO_QR_CODE, BarcodeReader.Format.RMQR_CODE,
@@ -185,7 +203,6 @@ class CodeReader(liveCamera: Boolean) {
     }
 
     private companion object {
-        const val MAX_IMAGE_SIDE = 2400
         const val MAX_PDF_PAGES = 10
         const val PDF_PAGE_SIDE = 2000
         val READABLE = setOf(

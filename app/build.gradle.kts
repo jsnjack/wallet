@@ -58,6 +58,8 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     // Reads codes from camera frames and images; open source and offline.
     implementation("io.github.zxing-cpp:android:3.1.1")
+    // Play Services downloads the on-device text model separately from the APK.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
     // Draws codes in every supported format.
     implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.work:work-runtime-ktx:2.12.0")

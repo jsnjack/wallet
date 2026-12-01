@@ -357,6 +357,17 @@
     </div>
   </div>
 
+  <h2 id="screenshot-context">What the four Gmail screenshots contain</h2>
+  <p>Wallet v0.22.2 read the QR from a screenshot and left the surrounding text for manual entry. A local test decoded one QR from each of the four screenshots using Wallet’s barcode engine. The codes are short return identifiers.</p>
+  <table>
+    <thead><tr><th scope="col">Screenshots</th><th scope="col">Fields the email supports</th><th scope="col">Fields to leave blank</th></tr></thead>
+    <tbody>
+      <tr><td>Amazon, 09:13, 13:10 and 16:05</td><td>All three show the same code. The Amazon logo and return confirmation support <strong>Amazon return</strong> as the name. The 09:13 screenshot clips the top of the logo.</td><td>The carrier, parcel name and drop-off deadline are outside the visible email. The 14 days in the return summary refer to the refund. Open <strong>View instructions</strong> for the carrier and any deadline.</td></tr>
+      <tr><td>Zalando, 13:37</td><td><strong>Zalando return</strong>, <strong>DHL</strong>, and a note to show the code on the phone and remove or cover the old label. The email says package 1 of 1.</td><td>The item name and a specific deadline are absent. The email refers to the return period in the account.</td></tr>
+    </tbody>
+  </table>
+  <p>Starting in v0.22.3, Wallet reads the text around a single shared QR with a model that Google Play Services downloads separately. It suggests <strong>Parcel return</strong> when the text identifies a return, then fills the empty fields it can identify. The form stays editable while the model downloads. If setup is interrupted, use <strong>Read screenshot text again</strong> or enter the fields manually. <a href="https://developers.google.com/ml-kit/vision/text-recognition/v2/android">ML Kit Android text recognition</a></p>
+
   <h2 id="dropoff-ux-ideas">Parcel drop-off UX ideas</h2>
   <ol>
     <li><strong>Put Return screenshot under ＋.</strong> Add it to the scanner’s import options so the shortcut also works for the first return. After reading the QR, open a short form with the parcel name, carrier chips and optional deadline. Put packing notes and code settings under <strong>More details</strong>.</li>
@@ -386,7 +397,7 @@
   <h2 id="workflow">The workflow in Wallet</h2>
   <div class="bunk-steps">
     <section data-title="Save">
-      <p>Open the QR code in the retailer’s email or app. Share the downloaded image or PDF to Wallet, or share a screenshot that shows the complete code. Choose <strong>Parcel return</strong> in the save form or code chooser. You can also use <strong>More → Add parcel return</strong> to pick the file. If several codes appear, match the previews with the shop’s instructions. Wallet’s camera can also read the code from another screen.</p>
+      <p>Open the QR code in the retailer’s email or app. Share a screenshot that shows the complete code and the return instructions. Wallet suggests <strong>Parcel return</strong> when it recognizes the text. You can choose <strong>Parcel return</strong> in the form, or use <strong>More → Add parcel return</strong> to pick an image or PDF. If several codes appear, match the previews with the shop’s instructions. Wallet’s camera can also read the code from another screen.</p>
       <p>Give the return a name. Tap a carrier chip or type the carrier, and set <strong>Drop off by</strong> when the retailer provides a date. The code and a name are enough to save.</p>
     </section>
     <section data-title="Show">

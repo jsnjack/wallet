@@ -37,10 +37,11 @@ icon's long-press menu and the widget list them in the same order.
 Pending returns appear under **Parcel drop-off** in the main grid, between
 Coming up and All cards. The grid starts at the top and each parcel row pushes
 All cards farther down. Each tile shows the carrier, and earlier deadlines
-come first. Share a return screenshot to Wallet and choose **Parcel return**,
-or use **More → Add parcel return**. Wallet reads the code. Give the parcel a
-name, then tap a carrier chip or type the carrier. Set **Drop off by** when
-the shop gives you a date. After the carrier accepts the parcel, tap
+come first. Share a return screenshot to Wallet, or use **More → Add parcel
+return**. Wallet reads the code and looks for return details in the screenshot.
+The first text recognition attempt may download a model through Google Play
+Services. Confirm the suggested name and carrier, or enter them yourself.
+Set **Drop off by** when the shop gives you a date. After the carrier accepts the parcel, tap
 **Mark dropped off** to move it to **Archive → Returns**.
 
 Share (in that menu or at the bottom of a code) sends a picture of the code

@@ -87,6 +87,10 @@
     <string name="form_name_placeholder">Card name</string>
     <string name="form_number">Number · %s</string>
     <string name="form_return_code">Drop-off code · %s</string>
+    <string name="form_shop_return">%1$s return</string>
+    <string name="form_return_reading_text">Reading screenshot text…</string>
+    <string name="form_return_retry_text">Read screenshot text again</string>
+    <string name="form_return_no_details">No drop-off details found in the screenshot.</string>
     <string name="form_return_carrier">Carrier (optional)</string>
     <string name="form_return_deadline">Drop off by</string>
     <string name="form_return_instructions">Drop-off instructions</string>

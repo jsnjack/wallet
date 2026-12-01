@@ -23,6 +23,7 @@ import io.github.jsnjack.wallet.core.CardJson
 import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.CardOrder
+import io.github.jsnjack.wallet.core.CodeFormat
 import io.github.jsnjack.wallet.core.DraftJson
 import io.github.jsnjack.wallet.core.ExportCrypto
 import io.github.jsnjack.wallet.core.FlightCheck
@@ -31,6 +32,8 @@ import io.github.jsnjack.wallet.core.NotAnExportException
 import io.github.jsnjack.wallet.core.ParcelReturns
 import io.github.jsnjack.wallet.core.Pkpass
 import io.github.jsnjack.wallet.core.Retention
+import io.github.jsnjack.wallet.core.ReturnFacts
+import io.github.jsnjack.wallet.core.ReturnText
 import io.github.jsnjack.wallet.core.TicketText
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.Usage
@@ -39,10 +42,12 @@ import io.github.jsnjack.wallet.platform.CardShare
 import io.github.jsnjack.wallet.platform.CodeReader
 import io.github.jsnjack.wallet.platform.FileReadResult
 import io.github.jsnjack.wallet.platform.ReadCode
+import io.github.jsnjack.wallet.platform.ReturnImageText
 import io.github.jsnjack.wallet.platform.Shortcuts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -104,10 +109,17 @@ sealed interface UiEvent {
 }
 
 /** Codes from one file, with the original formats available when picking a drop-off code. */
-data class ImportChoices(val file: FileReadResult.Found, val nameHint: String?, val forReturn: Boolean) {
+data class ImportChoices(
+    val file: FileReadResult.Found,
+    val nameHint: String?,
+    val forReturn: Boolean,
+    val screenshot: Uri? = null,
+) {
     /** The codes the chooser can offer in its current mode. */
     val codes: List<ReadCode> get() = if (forReturn) file.originalCodes else file.codes
 }
+
+enum class ScreenshotTextStatus { NONE, READING, UNAVAILABLE, NO_DETAILS }
 
 /** State and actions for every screen. */
 @OptIn(FlowPreview::class)
@@ -215,6 +227,14 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     /** Changes whenever the form shows another card, so its error marks and pickers start afresh. */
     val formKey = MutableStateFlow(0)
 
+    private data class ScreenshotSource(val uri: Uri, val rightEmailPane: Boolean, val code: ReadCode)
+    private var screenshotSource: ScreenshotSource? = null
+    private var screenshotFacts: ReturnFacts? = null
+    private var screenshotJob: Job? = null
+    private var kindWasChosen = false
+    private val _screenshotText = MutableStateFlow(ScreenshotTextStatus.NONE)
+    val screenshotText: StateFlow<ScreenshotTextStatus> = _screenshotText.asStateFlow()
+
     // True while a save runs, so a quick second tap on Save does nothing.
     private var saving = false
 
@@ -317,6 +337,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         if (stack.size <= 1) return false
         if (stack.last() == Screen.Form) {
             dismissDuplicateReturn()
+            clearScreenshotText()
             draft.value = null
             clearQueue()
         }
@@ -359,6 +380,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     // A new start from outside the app: an open form, its import queue and a code chooser are left behind.
     private fun resetTo(screen: Screen) {
         dismissDuplicateReturn()
+        clearScreenshotText()
         draft.value = null
         clearQueue()
         dismissChoices()
@@ -408,16 +430,27 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
      */
     fun onScanned(code: ReadCode) = showReadCode(code, null, emptyList(), forReturn = false)
 
-    private fun showReadCode(code: ReadCode, nameHint: String?, pages: List<String?>, forReturn: Boolean) {
+    private fun showReadCode(
+        code: ReadCode,
+        nameHint: String?,
+        pages: List<String?>,
+        forReturn: Boolean,
+        screenshot: ScreenshotSource? = null,
+    ) {
         dismissChoices()
         val draft = draftFor(code, nameHint, pages, LocalDate.now(zone), forReturn)
         if (_stack.value.lastOrNull() == Screen.Scan) showForm(draft, replaceTop = true) else openFormFromOutside(draft)
+        screenshotSource = screenshot?.takeIf { forReturn || code.format == CodeFormat.QR }
+        readScreenshotText()
     }
 
     /** A code was picked from several in one file. */
     fun onChosen(code: ReadCode) {
         val choice = choices.value ?: return
-        if (code in choice.codes) showReadCode(code, choice.nameHint, choice.file.pages, choice.forReturn)
+        if (code in choice.codes) {
+            val source = choice.screenshot?.let { ScreenshotSource(it, choice.file.rightEmailPane, code) }
+            showReadCode(code, choice.nameHint, choice.file.pages, choice.forReturn, source)
+        }
     }
 
     /** Selects whether the chooser is picking a single return code. */
@@ -487,7 +520,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                         val read = withContext(Dispatchers.Default) {
                             CodeReader(liveCamera = false).readImage(context, uri)
                         }
-                        handleRead(read, nameHint, forReturn)
+                        handleRead(read, nameHint, forReturn, uri)
                     }
                 }
             } catch (e: IOException) {
@@ -555,13 +588,17 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         }
     }
 
-    private suspend fun handleRead(result: FileReadResult, nameHint: String?, forReturn: Boolean) {
+    private suspend fun handleRead(result: FileReadResult, nameHint: String?, forReturn: Boolean, screenshot: Uri? = null) {
         when (result) {
             is FileReadResult.Found -> {
-                val selection = ImportChoices(result, nameHint, forReturn)
+                // Text is tied to a single return code. Distinct codes may belong to separate parcels.
+                val image = screenshot?.takeIf { result.codes.size == 1 }
+                val selection = ImportChoices(result, nameHint, forReturn, image)
                 val code = selection.codes.singleOrNull()
-                if (code != null) showReadCode(code, nameHint, result.pages, selection.forReturn)
-                else choices.value = selection
+                if (code != null) {
+                    val source = image?.let { ScreenshotSource(it, result.rightEmailPane, code) }
+                    showReadCode(code, nameHint, result.pages, forReturn, source)
+                } else choices.value = selection
             }
             FileReadResult.Unsupported -> events.send(UiEvent.Message(R.string.message_unsupported_code))
             FileReadResult.Nothing -> events.send(UiEvent.Message(R.string.message_no_code_in_file))
@@ -583,8 +620,61 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     // Shows [next] in the form.
     private fun present(next: CardDraft) {
         dismissDuplicateReturn()
+        clearScreenshotText()
         draft.value = next
         formKey.value++
+    }
+
+    private fun clearScreenshotText() {
+        screenshotJob?.cancel()
+        screenshotJob = null
+        screenshotSource = null
+        screenshotFacts = null
+        kindWasChosen = false
+        _screenshotText.value = ScreenshotTextStatus.NONE
+    }
+
+    /** Reads the email around an imported QR in the background so the form can open immediately. */
+    fun readScreenshotText() {
+        val source = screenshotSource ?: return
+        if (screenshotJob?.isActive == true || draft.value?.code != source.code.text) return
+        val key = formKey.value
+        _screenshotText.value = ScreenshotTextStatus.READING
+        screenshotJob = viewModelScope.launch {
+            val context = getApplication<Application>()
+            val text = withContext(Dispatchers.IO) { ReturnImageText.read(context, source.uri, source.rightEmailPane) }
+            val current = draft.value?.takeIf { formKey.value == key && it.code == source.code.text }
+            if (current == null || saving) {
+                _screenshotText.value = ScreenshotTextStatus.NONE
+                return@launch
+            }
+            if (text == null) {
+                _screenshotText.value = ScreenshotTextStatus.UNAVAILABLE
+                return@launch
+            }
+            val automatic = ReturnText.read(text)
+            screenshotFacts = automatic ?: ReturnText.read(text, explicit = true)
+            if (current.kind == CardKind.PARCEL_RETURN || (automatic != null && !kindWasChosen && current.kind == CardKind.LOYALTY)) {
+                draft.value = withScreenshotFacts(current.withKind(CardKind.PARCEL_RETURN))
+            }
+            _screenshotText.value = if (screenshotFacts == null) ScreenshotTextStatus.NO_DETAILS else ScreenshotTextStatus.NONE
+        }
+    }
+
+    /** Applies recognized details when the user explicitly chooses Parcel return. */
+    fun selectKind(kind: CardKind) {
+        kindWasChosen = true
+        updateDraft { current ->
+            val selected = current.withKind(kind)
+            if (kind == CardKind.PARCEL_RETURN) withScreenshotFacts(selected) else selected
+        }
+    }
+
+    private fun withScreenshotFacts(current: CardDraft): CardDraft {
+        if (screenshotSource?.code?.text != current.code) return current
+        return screenshotFacts?.fill(current) { shop ->
+            getApplication<Application>().getString(R.string.form_shop_return, shop)
+        } ?: current
     }
 
     private fun clearQueue() {
@@ -630,6 +720,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
             when {
                 next != null -> present(next)
                 current.editingId == null -> {
+                    clearScreenshotText()
                     draft.value = null
                     replaceTop(Screen.Code(saved.id))
                 }
