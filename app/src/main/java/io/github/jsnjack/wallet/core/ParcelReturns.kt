@@ -1,7 +1,14 @@
 package io.github.jsnjack.wallet.core
 
+import java.time.LocalDateTime
+
 /** Parcel return metadata and the identity of a code issued for drop-off. */
 object ParcelReturns {
+    /** Pending returns by deadline, with undated returns newest first at the end. */
+    fun pending(current: List<Card>): List<Card> = current.filter { it.kind == CardKind.PARCEL_RETURN }
+        .sortedWith(compareBy<Card, LocalDateTime?>(nullsLast(naturalOrder())) { it.expires?.end }
+            .thenByDescending { it.createdAt }.thenBy { it.id })
+
     /** Label stored in the existing card details so backups can carry the carrier. */
     const val CARRIER = "Carrier"
 

@@ -60,6 +60,8 @@ dependencies {
     implementation("io.github.zxing-cpp:android:3.1.1")
     // Draws codes in every supported format.
     implementation("com.google.zxing:core:3.5.4")
+    // Reads return email screenshots offline, including on the first import.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     // Card export files, database columns, form drafts and FlightStats responses.
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")

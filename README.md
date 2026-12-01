@@ -7,7 +7,7 @@ backup keeps a copy, with nothing to set up. The design and the plan for later v
 
 ## Using it
 
-The grid shows every card in its brand colour, A to Z from the top-left;
+The main grid shows cards in their brand colours, A to Z from the top-left;
 Settings → "Card order" can put the most used cards first instead, starting
 bottom-right by your thumb. Cards with a date sit above the rest under
 "Coming up", soonest first: tickets and flights, and cards that start or end
@@ -32,6 +32,15 @@ edit it, share it, require a fingerprint or screen lock before its code
 shows, or delete it. Favourites sit in a strip above the search bar and stay
 where you put them: long-press one and drag it sideways to move it. The app
 icon's long-press menu and the widget list them in the same order.
+
+Pending parcel returns have a **Drop-offs** row below Favourites. Each card
+shows its carrier and last day for drop-off. Earlier deadlines are on the
+right, and undated returns follow them. Share a return screenshot to Wallet
+or use **More → Add parcel return**. Wallet reads the QR and fills in details
+it can identify in the open email, on the device. Review the fields before
+saving. Use **Add instructions screenshot** to fill missing details from a
+second screen. After the carrier accepts the parcel, tap **Mark dropped off**
+to move it to **Archive → Returns**.
 
 Share (in that menu or at the bottom of a code) sends a picture of the code
 with the card's name. Anyone can show the picture at a till; Wallet on

@@ -28,8 +28,10 @@ import io.github.jsnjack.wallet.core.ExportCrypto
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.NotAnExportException
+import io.github.jsnjack.wallet.core.ParcelReturns
 import io.github.jsnjack.wallet.core.Pkpass
 import io.github.jsnjack.wallet.core.Retention
+import io.github.jsnjack.wallet.core.ReturnText
 import io.github.jsnjack.wallet.core.TicketText
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.Usage
@@ -151,8 +153,12 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     /** Current cards in grid order, one tile per group (passengers on one flight, tickets for one show). */
     val cards: StateFlow<List<Card>> = combine(current, store.usage, settings.order) { list, usage, order ->
-        CardList.sorted(CardGroups.collapse(list), usage, order)
+        CardList.sorted(CardGroups.collapse(list.filterNot { it.kind == CardKind.PARCEL_RETURN }), usage, order)
     }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Active parcel returns in drop-off order, including ones without a deadline. */
+    val dropOffs: StateFlow<List<Card>> = current.map(ParcelReturns::pending)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** How many cards each grouped tile stands for, by the id of the card it shows. */
@@ -440,7 +446,9 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     // The form for [code]: what its barcode says, then its page's text, then the hint for a name.
     private fun draftFor(code: ReadCode, nameHint: String?, pages: List<String?>, today: LocalDate, forReturn: Boolean): CardDraft {
         val scanned = if (forReturn) {
-            CardDraft(code = code.text, format = code.format, formatChosen = true, kind = CardKind.PARCEL_RETURN)
+            val draft = CardDraft(code = code.text, format = code.format, formatChosen = true, kind = CardKind.PARCEL_RETURN)
+            val facts = code.returnFacts ?: pages.getOrNull(code.page)?.let { ReturnText.read(it, explicit = true) }
+            facts?.fill(draft, ::shopReturnName) ?: draft
         } else {
             val file = pages.filterNotNull().joinToString("\n").ifBlank { null }
             val facts = TicketText.readPage(pages.getOrNull(code.page), file, today, code.text)
@@ -478,7 +486,12 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                         }
                     }
                     isPdf(bytes) -> handleRead(withContext(Dispatchers.IO) { CodeReader(liveCamera = false).readPdf(context, bytes) }, nameHint, forReturn)
-                    else -> handleRead(withContext(Dispatchers.Default) { CodeReader(liveCamera = false).readImage(context, uri) }, nameHint, forReturn)
+                    else -> {
+                        val read = withContext(Dispatchers.Default) {
+                            CodeReader(liveCamera = false).readImage(context, uri, explicitReturn = forReturn)
+                        }
+                        handleRead(read, nameHint, forReturn)
+                    }
                 }
             } catch (e: IOException) {
                 Log.w(LOG_TAG, "file import failed: ${e.message}")
@@ -513,7 +526,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 val reader = CodeReader(liveCamera = false)
                 uris.map { uri ->
                     try {
-                        reader.readImage(getApplication(), uri)
+                        reader.readImage(getApplication(), uri, recognizeReturns = fromShare)
                     } catch (e: IOException) {
                         Log.w(LOG_TAG, "screenshot import skipped one image: ${e.message}")
                         null
@@ -531,7 +544,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
             busy.value = false
             val found = results.filterIsInstance<FileReadResult.Found>()
             val drafts = found.mapNotNull { image ->
-                image.codes.singleOrNull()?.let { code -> CardDraft.scanned(code.text, code.format, today).copy(altFormat = code.altFormat) }
+                image.codes.singleOrNull()?.let { code -> draftFor(code, null, emptyList(), today, forReturn = code.returnFacts != null) }
             }
             val missing = uris.size - found.size
             val ambiguous = found.size - drafts.size
@@ -548,15 +561,44 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     private suspend fun handleRead(result: FileReadResult, nameHint: String?, forReturn: Boolean) {
         when (result) {
             is FileReadResult.Found -> {
-                val selection = ImportChoices(result, nameHint, forReturn)
+                val selection = ImportChoices(result, nameHint, forReturn || result.codes.any { it.returnFacts != null })
                 val code = selection.codes.singleOrNull()
-                if (code != null) showReadCode(code, nameHint, result.pages, forReturn)
+                if (code != null) showReadCode(code, nameHint, result.pages, selection.forReturn)
                 else choices.value = selection
             }
             FileReadResult.Unsupported -> events.send(UiEvent.Message(R.string.message_unsupported_code))
             FileReadResult.Nothing -> events.send(UiEvent.Message(R.string.message_no_code_in_file))
         }
     }
+
+    /** Fills missing details on the current return from a separately picked instructions screenshot. */
+    fun importReturnInstructions(uri: Uri) {
+        val current = draft.value?.takeIf { it.kind == CardKind.PARCEL_RETURN } ?: return
+        if (busy.value) return
+        val key = formKey.value
+        busy.value = true
+        viewModelScope.launch {
+            try {
+                val facts = withContext(Dispatchers.Default) {
+                    CodeReader(liveCamera = false).readReturnInstructions(getApplication(), uri, current.code)
+                }
+                val latest = draft.value?.takeIf { formKey.value == key && it.kind == CardKind.PARCEL_RETURN && it.code == current.code }
+                    ?: return@launch
+                val filled = facts?.fill(latest, ::shopReturnName)
+                if (filled == null || filled == latest) events.send(UiEvent.Message(R.string.message_return_details_missing))
+                else draft.value = filled
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "return instructions import failed: ${e::class.simpleName}")
+                events.send(UiEvent.Message(R.string.message_file_unreadable))
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    private fun shopReturnName(shop: String): String = getApplication<Application>().getString(R.string.form_shop_return, shop)
 
     private fun openFormFromOutside(incoming: CardDraft) {
         val top = _stack.value.lastOrNull()

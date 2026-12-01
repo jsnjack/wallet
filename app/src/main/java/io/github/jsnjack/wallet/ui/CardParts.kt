@@ -85,7 +85,6 @@ fun CardTile(
     large: Boolean = false,
     count: Int = 1,
     date: CardDate? = null,
-    caption: String? = null,
 ) {
     val content = Color(CardLooks.contentColor(color))
     val ghost = if (content == Color.White) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.16f)
@@ -133,14 +132,11 @@ fun CardTile(
                     val members = if (kind == CardKind.BOARDING_PASS) R.plurals.tile_passengers else R.plurals.tile_tickets
                     Text(pluralStringResource(members, count, count), color = content.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
                 }
-                caption?.let { Text(it, color = content.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             if (pinned) Badge(R.drawable.ic_star_filled, stringResource(R.string.badge_favourite), content)
             if (locked) Badge(R.drawable.ic_lock_filled, stringResource(R.string.badge_locked), content)
         }
-        date?.let {
-            DateChip(it, Modifier.align(Alignment.BottomStart).padding(start = if (large) 14.dp else 10.dp, bottom = if (large) 12.dp else 9.dp), kind)
-        }
+        date?.let { DateChip(it, Modifier.align(Alignment.BottomStart).padding(start = if (large) 14.dp else 10.dp, bottom = if (large) 12.dp else 9.dp)) }
     }
 }
 
@@ -149,7 +145,7 @@ fun CardTile(
  * for an end within a week, faint for a card not valid yet, dark otherwise.
  */
 @Composable
-fun DateChip(date: CardDate, modifier: Modifier = Modifier, kind: CardKind = CardKind.OTHER) {
+fun DateChip(date: CardDate, modifier: Modifier = Modifier) {
     val (background, text) = when (date.tone) {
         DateTone.NOW -> Color.White to colorResource(R.color.accent_on_white)
         DateTone.WARN -> colorResource(R.color.chip_warn) to colorResource(R.color.chip_warn_text)
@@ -157,7 +153,7 @@ fun DateChip(date: CardDate, modifier: Modifier = Modifier, kind: CardKind = Car
         DateTone.PLAIN -> Color.Black.copy(alpha = 0.30f) to Color.White
     }
     Text(
-        whenText(date, kind),
+        whenText(date),
         color = text,
         fontSize = 11.sp,
         fontWeight = FontWeight.ExtraBold,
@@ -168,7 +164,7 @@ fun DateChip(date: CardDate, modifier: Modifier = Modifier, kind: CardKind = Car
 
 /** "Today 20:30", "Fri 07:05", "3 Dec", "Ends Sun", "From 1 Dec": short while close, a plain date further away. */
 @Composable
-fun whenText(date: CardDate, kind: CardKind = CardKind.OTHER): String {
+fun whenText(date: CardDate): String {
     val locale = LocalConfiguration.current.locales[0]
     val inSentence = date.kind != DateKind.EVENT
     val day = when (CardDates.nearness(date.at.date, LocalDate.now())) {
@@ -181,7 +177,7 @@ fun whenText(date: CardDate, kind: CardKind = CardKind.OTHER): String {
     val time = date.at.time?.takeIf { date.kind == DateKind.EVENT }?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     return when (date.kind) {
         DateKind.EVENT -> listOfNotNull(day, time).joinToString(" ")
-        DateKind.ENDS -> stringResource(if (kind == CardKind.PARCEL_RETURN) R.string.return_drop_off_by else R.string.when_ends, day)
+        DateKind.ENDS -> stringResource(R.string.when_ends, day)
         DateKind.STARTS -> stringResource(R.string.when_from, day)
     }
 }

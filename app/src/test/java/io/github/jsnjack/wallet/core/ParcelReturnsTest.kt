@@ -23,6 +23,16 @@ class ParcelReturnsTest {
     )
 
     @Test
+    fun `orders the Drop-offs row by cutoff then shows undated returns`() {
+        val saved = draft.toCard("return", 1)
+        val undated = saved.copy(id = "undated")
+        val dayOnly = saved.copy(id = "end-of-day", expires = deadline)
+        val cutoff = saved.copy(id = "earlier", expires = DayTime(deadline.date, LocalTime.of(17, 0)))
+        val voucher = cutoff.copy(id = "voucher", kind = CardKind.VOUCHER)
+        assertEquals(listOf(cutoff, dayOnly, undated), ParcelReturns.pending(listOf(undated, voucher, dayOnly, cutoff)))
+    }
+
+    @Test
     fun `keeps the original contents and format when saving and drawing the code`() {
         val edited = draft.withCode(draft.code)
         val saved = edited.toCard("return", 1)

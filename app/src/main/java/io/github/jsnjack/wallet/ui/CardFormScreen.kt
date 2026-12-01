@@ -1,5 +1,8 @@
 package io.github.jsnjack.wallet.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,6 +99,7 @@ private val CHECKED_FORMATS = setOf(CodeFormat.EAN_13, CodeFormat.EAN_8, CodeFor
 fun CardFormScreen(vm: WalletViewModel) {
     val draft by vm.draft.collectAsStateWithLifecycle()
     val queued by vm.queued.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
     val formKey by vm.formKey.collectAsStateWithLifecycle()
     val current = draft ?: return
     val editing = current.editingId != null
@@ -106,6 +110,9 @@ fun CardFormScreen(vm: WalletViewModel) {
     // A scanned, imported or saved code keeps its type unless asked; a typed number shows the picker to fix the guess.
     var pickFormat by remember(formKey) { mutableStateOf(false) }
     val context = LocalContext.current
+    val instructions = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.importReturnInstructions(uri)
+    }
     val update: ((CardDraft) -> CardDraft) -> Unit = vm::updateDraft
     val save = { if (problem == null) vm.saveDraft() else showProblem = true }
 
@@ -185,6 +192,12 @@ fun CardFormScreen(vm: WalletViewModel) {
             ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }) { kind -> update { it.withKind(kind) } }
 
             KindFields(current, showProblem && problem == DraftProblem.BALANCE_INVALID, update)
+            if (current.kind == CardKind.PARCEL_RETURN) {
+                TextButton(
+                    enabled = !busy,
+                    onClick = { instructions.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                ) { Text(stringResource(R.string.form_return_add_instructions)) }
+            }
 
             SectionLabel(stringResource(R.string.form_color))
             Swatches(current) { color -> update { it.copy(color = color) } }
@@ -195,8 +208,10 @@ fun CardFormScreen(vm: WalletViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Group {
-                ToggleRow(stringResource(R.string.form_keep_at_top), current.pinned) { on -> update { it.copy(pinned = on) } }
-                GroupDivider()
+                if (current.kind != CardKind.PARCEL_RETURN) {
+                    ToggleRow(stringResource(R.string.form_keep_at_top), current.pinned) { on -> update { it.copy(pinned = on) } }
+                    GroupDivider()
+                }
                 ToggleRow(stringResource(R.string.form_require_unlock), current.locked) { on ->
                         if (on && !Biometrics.available(context)) {
                             vm.message(R.string.message_no_screen_lock)
@@ -214,9 +229,9 @@ fun CardFormScreen(vm: WalletViewModel) {
         }
         Box(Modifier.padding(horizontal = SCREEN_PADDING, vertical = 8.dp)) {
             if (queued > 0) {
-                BottomButtons(stringResource(R.string.action_skip), vm::skipDraft, stringResource(R.string.action_save_next), save)
+                BottomButtons(stringResource(R.string.action_skip), vm::skipDraft, stringResource(R.string.action_save_next), save, enabled = !busy)
             } else {
-                BottomButtons(stringResource(R.string.action_cancel), { vm.back() }, stringResource(R.string.action_save), save)
+                BottomButtons(stringResource(R.string.action_cancel), { vm.back() }, stringResource(R.string.action_save), save, enabled = !busy)
             }
         }
     }
