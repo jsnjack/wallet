@@ -7,9 +7,10 @@ backup keeps a copy, with nothing to set up. The design and the plan for later v
 
 ## Using it
 
-The main grid shows cards in their brand colours, A to Z from the top-left;
-Settings → "Card order" can put the most used cards first instead, starting
-bottom-right by your thumb. Cards with a date sit above the rest under
+The main grid shows cards in their brand colours, A to Z from the top-left.
+Settings → "Card order" can put the most used cards first. That order starts
+bottom-right by your thumb whenever the parcel drop-off section is empty.
+Cards with a date sit above the rest under
 "Coming up", soonest first: tickets and flights, and cards that start or end
 within 30 days. Each carries a chip saying when, such as "Today 20:30",
 "Fri 07:05", "Ends Sun" or "From 1 Dec". Tap a card to show its code; swipe
@@ -34,14 +35,13 @@ where you put them: long-press one and drag it sideways to move it. The app
 icon's long-press menu and the widget list them in the same order.
 
 Pending returns appear under **Parcel drop-off** in the main grid, between
-Coming up and All cards. Each card shows its carrier and last day for
-drop-off. Dated returns come first. Share a return screenshot to Wallet
-or use **More → Add parcel return**. Wallet reads the QR and fills in details
-it can identify in the open email, on the device. Review the fields before
-saving. Tap a carrier chip or type a carrier when needed. Use **Add
-instructions screenshot** to fill missing details from a second screen. After
-the carrier accepts the parcel, tap **Mark dropped off**
-to move it to **Archive → Returns**.
+Coming up and All cards. The grid starts at the top and each parcel row pushes
+All cards farther down. Each tile shows the carrier, and earlier deadlines
+come first. Share a return screenshot to Wallet and choose **Parcel return**,
+or use **More → Add parcel return**. Wallet reads the code. Give the parcel a
+name, then tap a carrier chip or type the carrier. Set **Drop off by** when
+the shop gives you a date. After the carrier accepts the parcel, tap
+**Mark dropped off** to move it to **Archive → Returns**.
 
 Share (in that menu or at the bottom of a code) sends a picture of the code
 with the card's name. Anyone can show the picture at a till; Wallet on

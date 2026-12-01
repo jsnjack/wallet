@@ -160,48 +160,17 @@ object TicketText {
     }
 
     // The date in [text] and where it ends, so the time is looked for after it.
-    private fun date(text: String, unambiguous: Boolean = false): Pair<LocalDate, Int>? {
-        fun Regex.firstDate() = find(text)?.takeIf { !unambiguous || it.range.first == 0 }
-        ISO_DATE.firstDate()?.let { m -> of(m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3])?.let { return it to m.range.last + 1 } }
-        DAY_MONTH_YEAR.firstDate()?.let { m ->
+    private fun date(text: String): Pair<LocalDate, Int>? {
+        ISO_DATE.find(text)?.let { m -> of(m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3])?.let { return it to m.range.last + 1 } }
+        DAY_MONTH_YEAR.find(text)?.let { m ->
             MONTHS[m.groupValues[2].lowercase()]?.let { month -> of(m.groupValues[3], month, m.groupValues[1])?.let { return it to m.range.last + 1 } }
         }
-        MONTH_DAY_YEAR.firstDate()?.let { m ->
+        MONTH_DAY_YEAR.find(text)?.let { m ->
             MONTHS[m.groupValues[1].lowercase()]?.let { month -> of(m.groupValues[3], month, m.groupValues[2])?.let { return it to m.range.last + 1 } }
         }
-        NUMERIC_DMY.firstDate()?.let { m ->
-            val (_, first, second, year) = m.groupValues
-            val a = first.toInt()
-            val b = second.toInt()
-            val parsed = when {
-                !unambiguous || a > 12 || a == b -> of(year, b, first)
-                b > 12 -> of(year, a, second)
-                else -> null
-            }
-            parsed?.let { return it to m.range.last + 1 }
-        }
+        NUMERIC_DMY.find(text)?.let { m -> of(m.groupValues[3], m.groupValues[2].toInt(), m.groupValues[1])?.let { return it to m.range.last + 1 } }
         return null
     }
-
-    /** A dated deadline with a four-digit year, directly after the supplied label. */
-    internal fun deadlineValue(value: String): DayTime? {
-        val text = value.trimStart(' ', ':', '·', '–', '—', '-').replaceFirst(WEEKDAY_PREFIX, "")
-        val (date, end) = date(text, unambiguous = true) ?: return null
-        val rest = text.substring(end)
-        val time = DEADLINE_TIME.find(rest)?.takeIf { it.groupValues[2].isNotEmpty() || it.groupValues[3].isNotEmpty() }?.let { match ->
-            val hour = match.groupValues[1].toInt()
-            val minute = match.groupValues[2].ifBlank { "0" }.toInt()
-            when (match.groupValues[3].lowercase()) {
-                "am" -> hour.takeIf { it in 1..12 }?.let { LocalTime.of(it % 12, minute) }
-                "pm" -> hour.takeIf { it in 1..12 }?.let { LocalTime.of(it % 12 + 12, minute) }
-                else -> LocalTime.of(hour, minute)
-            }
-        }
-        return DayTime(date, time)
-    }
-
-    private val WEEKDAY_PREFIX = Regex("""(?i)^(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\.?[,]?\s+""")
-    private val DEADLINE_TIME = Regex("""(?i)^\s*(?:[,T]\s*)?(?:(?:at|om)\s+)?([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*(am\b|pm\b|(?<=\d)\b)""")
 
     private fun of(year: String, month: Int, day: String): LocalDate? = try {
         LocalDate.of(year.toInt(), month, day.toInt())

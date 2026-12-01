@@ -1,8 +1,5 @@
 package io.github.jsnjack.wallet.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -94,7 +91,7 @@ private val STARTING_KINDS = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD, CardKin
 private val PIN_KINDS = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD)
 private val DETAIL_KINDS = setOf(CardKind.TICKET, CardKind.BOARDING_PASS, CardKind.OTHER)
 private val CHECKED_FORMATS = setOf(CodeFormat.EAN_13, CodeFormat.EAN_8, CodeFormat.UPC_A)
-private val RETURN_CARRIERS = listOf("DHL", "PostNL", "UPS", "DPD", "GLS", "InPost")
+private val RETURN_CARRIERS = listOf("DHL", "PostNL", "UPS", "DPD", "GLS", "Mondial Relay")
 
 /** New-card and edit form; its fields follow the kind of card. */
 @Composable
@@ -112,9 +109,6 @@ fun CardFormScreen(vm: WalletViewModel) {
     // A scanned, imported or saved code keeps its type unless asked; a typed number shows the picker to fix the guess.
     var pickFormat by remember(formKey) { mutableStateOf(false) }
     val context = LocalContext.current
-    val instructions = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) vm.importReturnInstructions(uri)
-    }
     val update: ((CardDraft) -> CardDraft) -> Unit = vm::updateDraft
     val save = { if (problem == null) vm.saveDraft() else showProblem = true }
 
@@ -171,10 +165,6 @@ fun CardFormScreen(vm: WalletViewModel) {
             }
             if (current.kind == CardKind.PARCEL_RETURN) {
                 ParcelReturnFields(current, update)
-                TextButton(
-                    enabled = !busy,
-                    onClick = { instructions.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                ) { Text(stringResource(R.string.form_return_add_instructions)) }
             }
             WalletField(
                 value = current.code,
@@ -198,7 +188,7 @@ fun CardFormScreen(vm: WalletViewModel) {
             }
             SectionLabel(stringResource(R.string.form_kind))
             val kindLabels = CardKind.entries.associateWith { stringResource(kindLabel(it)) }
-            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }, vm::selectKind)
+            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }) { kind -> update { it.withKind(kind) } }
 
             KindFields(current, showProblem && problem == DraftProblem.BALANCE_INVALID, update)
 

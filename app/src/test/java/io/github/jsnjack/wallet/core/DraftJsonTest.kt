@@ -44,4 +44,20 @@ class DraftJsonTest {
         assertTrue(DraftJson.decode("not json").isEmpty())
         assertTrue(DraftJson.decode("""[{"format":"NO_SUCH_FORMAT","kind":"LOYALTY"}]""").isEmpty())
     }
+
+    @Test
+    fun `restores a parcel return draft from a version that saved OCR suggestions`() {
+        val json = """
+            [{"name":"Zalando return","code":"sample-code","format":"QR","kind":"PARCEL_RETURN",
+              "expires":"2026-12-04","note":"Cover the old label","details":[{"label":"Carrier","value":"DHL"}],
+              "returnSuggestion":{"carrier":"PostNL","deadline":"2026-12-01"}}]
+        """.trimIndent()
+
+        val draft = DraftJson.decode(json).single()
+        assertEquals(CardKind.PARCEL_RETURN, draft.kind)
+        assertEquals("sample-code", draft.code)
+        assertEquals("DHL", ParcelReturns.carrier(draft.details))
+        assertEquals(DayTime(LocalDate.of(2026, 12, 4)), draft.expires)
+        assertEquals("Cover the old label", draft.note)
+    }
 }

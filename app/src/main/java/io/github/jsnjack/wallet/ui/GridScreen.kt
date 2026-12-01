@@ -1,7 +1,6 @@
 package io.github.jsnjack.wallet.ui
 
 import android.text.format.DateUtils
-import android.text.format.DateFormat
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -33,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +63,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -95,9 +95,6 @@ import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CardOrder
-import io.github.jsnjack.wallet.core.DayTime
-import io.github.jsnjack.wallet.core.DateKind
-import io.github.jsnjack.wallet.core.DateTone
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.ParcelReturns
@@ -107,7 +104,6 @@ import io.github.jsnjack.wallet.core.UpNextReason
 import io.github.jsnjack.wallet.flight.FlightText
 import io.github.jsnjack.wallet.platform.Biometrics
 import java.time.format.DateTimeFormatter
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.FormatStyle
 import kotlin.math.abs
@@ -117,9 +113,8 @@ private val TILE_GAP = 8.dp
 private data class GridSection(val key: String, val label: Int?, val cards: List<Card>)
 
 /**
- * The card grid, built for one hand: it fills from the bottom, so the most
- * used card sits bottom-right next to the thumb and "Up next" sits just above
- * the bottom bar. Every action is in the bottom bar or a bottom sheet.
+ * The card grid keeps "Up next" just above the bottom bar. Pending drop-offs
+ * make the grid fill from the top so every parcel row pushes All cards down.
  */
 @Composable
 fun GridScreen(vm: WalletViewModel) {
@@ -142,12 +137,13 @@ fun GridScreen(vm: WalletViewModel) {
     val showRail = favourites.isNotEmpty() && query.isBlank()
     val showNowBar = upNext.isNotEmpty() && query.isBlank()
     val shownDropOffs = remember(dropOffs, query) { dropOffs.filter { CardList.matches(it, query) } }
-    // Most used fills from the bottom-right, under a right thumb; A–Z reads like a page, from the top-left.
-    val fromThumb = order == CardOrder.MOST_USED
+    val mostUsed = order == CardOrder.MOST_USED
+    val hasDropOffs = dropOffs.isNotEmpty()
+    val bottomUp = mostUsed && !hasDropOffs
     val bottomSpace = 76.dp + (if (showRail) RAIL_HEIGHT + 10.dp else 0.dp) + (if (showNowBar) NOW_BAR_HEIGHT else 0.dp)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Short lists sit at the bottom, so the grid must end above the keyboard or search results hide behind it.
+        // The grid must end above the keyboard so search results stay visible.
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
             TitleBar(
                 title = stringResource(R.string.app_name),
@@ -158,14 +154,16 @@ fun GridScreen(vm: WalletViewModel) {
                     Hint(stringResource(R.string.grid_empty_title), stringResource(R.string.grid_empty_body))
                 query.isNotBlank() && visible.isEmpty() && shownDropOffs.isEmpty() && archivedMatches.isEmpty() ->
                     Hint(stringResource(R.string.grid_no_match), null)
-                // Most used is right-to-left and bottom-up: the first card lands bottom-right, under a right thumb.
-                else -> CompositionLocalProvider(LocalLayoutDirection provides if (fromThumb) LayoutDirection.Rtl else ltr) {
+                else -> CompositionLocalProvider(LocalLayoutDirection provides if (mostUsed) LayoutDirection.Rtl else ltr) {
+                    // Enter the grid at its new starting edge when the first or last pending return changes the layout.
+                    val gridState = key(hasDropOffs) { rememberLazyGridState() }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
-                        reverseLayout = fromThumb,
+                        state = gridState,
+                        reverseLayout = bottomUp,
                         contentPadding = PaddingValues(start = SCREEN_PADDING, end = SCREEN_PADDING, top = 8.dp, bottom = bottomSpace),
                         horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
-                        verticalArrangement = Arrangement.spacedBy(TILE_GAP, Alignment.Bottom),
+                        verticalArrangement = Arrangement.spacedBy(TILE_GAP, if (hasDropOffs) Alignment.Top else Alignment.Bottom),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         val dated = if (query.isBlank()) comingUp else emptyList()
@@ -175,7 +173,7 @@ fun GridScreen(vm: WalletViewModel) {
                             GridSection("all", R.string.grid_all_cards.takeIf { dated.isNotEmpty() || shownDropOffs.isNotEmpty() }, visible),
                         ).filter { it.cards.isNotEmpty() }
                         // Reverse the emission order with reverseLayout so headings stay above their tiles.
-                        for (section in if (fromThumb) sections.asReversed() else sections) {
+                        for (section in if (bottomUp) sections.asReversed() else sections) {
                             val heading = {
                                 section.label?.let { label ->
                                     item(span = { GridItemSpan(maxLineSpan) }, key = "${section.key}-title") {
@@ -183,13 +181,13 @@ fun GridScreen(vm: WalletViewModel) {
                                     }
                                 }
                             }
-                            if (!fromThumb) heading()
+                            if (!bottomUp) heading()
                             items(section.cards, key = { it.id }) { card ->
                                 CompositionLocalProvider(LocalLayoutDirection provides ltr) {
                                     GridTile(card, groupSizes[card.id] ?: 1, now, vm, onMenu = { menuFor = card })
                                 }
                             }
-                            if (fromThumb) heading()
+                            if (bottomUp) heading()
                         }
                         if (archivedMatches.isNotEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "archive-matches") {
@@ -240,15 +238,6 @@ private val NOW_BAR_GAP = 8.dp
 
 // The capsule (a 40 dp badge with 6 dp around it) plus the gap below it.
 private val NOW_BAR_HEIGHT = 52.dp + NOW_BAR_GAP
-
-@Composable
-private fun dropOffDate(deadline: DayTime, today: LocalDate): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val pattern = DateFormat.getBestDateTimePattern(locale, if (deadline.date.year == today.year) "dMMM" else "dMMMyyyy")
-    val date = deadline.date.format(DateTimeFormatter.ofPattern(pattern, locale))
-    val time = deadline.time?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
-    return listOfNotNull(date, time).joinToString(" · ")
-}
 
 /**
  * Favourites in a fixed strip just above the bottom bar: always one tap
@@ -515,16 +504,11 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun GridTile(card: Card, count: Int, now: LocalDateTime, vm: WalletViewModel, onMenu: () -> Unit) {
     val parcel = card.kind == CardKind.PARCEL_RETURN
-    val today = now.toLocalDate()
-    val deadline = card.expires.takeIf { parcel }
     CardTile(
         name = card.name,
         count = count,
-        date = if (parcel) deadline?.let { CardDate(DateKind.ENDS, it, if (it.date.isAfter(today.plusDays(7))) DateTone.PLAIN else DateTone.WARN) }
-            else CardDates.next(card, now),
-        subtitle = if (parcel) ParcelReturns.carrier(card.details) ?: stringResource(R.string.grid_drop_off_no_carrier) else null,
-        dateLabel = if (parcel) deadline?.let { stringResource(R.string.return_drop_off_by, dropOffDate(it, today)) }
-            ?: stringResource(R.string.grid_drop_off_no_deadline) else null,
+        date = if (parcel) null else CardDates.next(card, now),
+        label = if (parcel) ParcelReturns.carrier(card.details) ?: stringResource(R.string.grid_drop_off_no_carrier) else null,
         color = card.color,
         kind = card.kind,
         pinned = card.pinned && !parcel,

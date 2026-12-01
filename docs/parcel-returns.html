@@ -49,6 +49,7 @@
       --demo-panel: color-mix(in srgb, var(--bunk-bg), var(--bunk-code-bg) 80%);
       --demo-ink: var(--bunk-fg);
       --demo-tint: color-mix(in srgb, var(--bunk-accent) 19%, var(--demo-panel));
+      position: relative;
       width: min(100%, 23rem);
       min-width: 0;
       box-sizing: border-box;
@@ -59,14 +60,14 @@
       color: var(--demo-ink);
       overflow: hidden;
       isolation: isolate;
-      line-height: 1.25;
+      font: 0.88rem/1.3 system-ui, sans-serif;
     }
-    .demo-home, .demo-code-view {
+    .demo-home, .demo-code-view, .demo-form, .demo-archive {
       display: flex;
       flex-direction: column;
       gap: 0.6rem;
       box-sizing: border-box;
-      height: 35.5rem;
+      height: 39rem;
       padding: 1.15rem 0.75rem 0.75rem;
     }
     .demo-header { padding-inline: 0.4rem; }
@@ -76,6 +77,7 @@
       flex: 1;
       min-height: 0;
       overflow-y: auto;
+      scrollbar-width: thin;
       padding-inline: 0.1rem;
     }
     .demo-main > div { margin-block-end: 0.7rem; }
@@ -95,7 +97,7 @@
       font-size: 0.77rem;
       font-weight: 650;
     }
-    .demo-loyalty { aspect-ratio: 1.6; box-sizing: border-box; }
+    .demo-loyalty { min-height: 4.2rem; aspect-ratio: 1.6; box-sizing: border-box; }
     .demo-loyalty:nth-child(2n), .demo-favourite:nth-child(2n) { background: var(--bunk-bg); }
     .demo-monogram {
       position: absolute;
@@ -141,7 +143,6 @@
       text-align: start;
     }
     .demo-return-card strong { display: block; font-size: 0.8rem; }
-    .demo-return-name { font-size: 0.69rem; }
     .demo-return-card > .demo-chip { margin-top: auto; }
     .demo-chip {
       display: inline-block;
@@ -153,17 +154,82 @@
       padding: 0.13rem 0.3rem;
       color: var(--demo-ink);
       font-size: 0.65rem;
-      text-wrap: pretty;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .demo-chip[data-urgent] { background: var(--demo-tint); border-color: var(--bunk-accent); font-weight: 750; }
     .demo-bottom { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.08rem; font-size: 0.78rem; }
-    .demo-bottom span { background: var(--bunk-bg); border: 1px solid var(--bunk-border); border-radius: 2rem; padding: 0.5rem; }
+    .demo-bottom > * { background: var(--bunk-bg); border: 1px solid var(--bunk-border); border-radius: 2rem; padding: 0.5rem; }
+    .demo-bottom button { min-width: 2.45rem; min-height: 2.45rem; line-height: 1; font-size: 1.1rem; }
     .demo-bottom span:nth-child(2) { flex: 1; padding-inline: 0.7rem; color: var(--bunk-muted); }
     .demo-bottom span:last-child { background: var(--demo-tint); font-size: 1.2rem; padding: 0.3rem 0.6rem; }
-    .demo-code-view { gap: 0.95rem; }
-    .demo-code-view .code-placeholder { flex: 1; }
+    .demo-code-view { gap: 0.8rem; background: var(--demo-tint); }
     .demo-code-view p { margin: 0; }
     .demo-actions, .demo-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.38rem; }
+    .demo-phone .demo-pill { border-radius: 2rem; min-height: 2.2rem; }
+    .demo-actions[data-code-actions] { margin-top: auto; justify-content: flex-end; }
+    .demo-return-panel {
+      display: grid;
+      justify-items: center;
+      gap: 0.44rem;
+      padding: 0.8rem 0.4rem;
+      border-radius: 1.35rem;
+      background: var(--bunk-bg);
+      text-align: center;
+    }
+    .demo-return-panel canvas { display: block; width: 174px; max-width: 100%; height: auto; image-rendering: pixelated; }
+    .demo-return-panel canvas[data-large] { width: 232px; }
+    .demo-code-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; }
+    .demo-code-toolbar span, .demo-return-panel p { color: var(--bunk-muted); font-size: 0.76rem; }
+    .demo-form-body {
+      display: grid;
+      gap: 0.65rem;
+      padding: 0.2rem;
+      align-content: start;
+    }
+    .demo-field { display: grid; gap: 0.25rem; font-size: 0.76rem; font-weight: 650; }
+    .demo-field :is(input, textarea) {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 2.1rem;
+      margin: 0;
+      border: 1px solid var(--bunk-border);
+      border-radius: 0.72rem;
+      padding: 0.42rem 0.6rem;
+      background: var(--bunk-bg);
+      color: var(--demo-ink);
+      font: 400 0.86rem/1.35 system-ui, sans-serif;
+    }
+    .demo-field :is(input, textarea):focus-visible { outline: 2px solid var(--bunk-accent); outline-offset: -2px; }
+    .demo-phone [data-carriers] { gap: 0.3rem; }
+    .demo-phone [data-carriers] button { padding: 0.27rem 0.55rem; font-size: 0.77rem; }
+    .demo-form-footer { display: flex; gap: 0.55rem; }
+    .demo-form-footer button { flex: 1; }
+    .return-demo .demo-primary, .return-demo button[aria-pressed="true"] {
+      color: var(--bunk-bg);
+      background: var(--bunk-accent);
+      border-color: var(--bunk-accent);
+    }
+    .demo-phone [data-menu] {
+      position: absolute;
+      z-index: 1;
+      bottom: 0;
+      width: 100%;
+      box-sizing: border-box;
+      margin: 0;
+      border: 1px solid var(--bunk-border);
+      border-radius: 1.3rem 1.3rem 0 0;
+      padding: 0.85rem;
+      background: var(--bunk-bg);
+      color: var(--demo-ink);
+      box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--bunk-fg) 26%, transparent);
+    }
+    .demo-menu-items { display: grid; gap: 0.4rem; }
+    .demo-menu-items button { text-align: start; }
+    .demo-archive [data-archive-cards] { display: grid; align-content: start; gap: 0.45rem; }
+    .demo-archive [data-archive-cards] button { display: grid; gap: 0.25rem; text-align: start; }
+    .demo-archive [data-archive-cards] span { color: var(--bunk-muted); font-size: 0.75rem; }
     .demo-feedback {
       justify-content: space-between;
       padding: 0.2rem 0.45rem 0.2rem 0.65rem;
@@ -172,52 +238,9 @@
       border-radius: 0.75rem;
       font-size: 0.8rem;
     }
-    .demo-options button[aria-pressed="true"] { background: var(--bunk-accent); color: var(--bunk-bg); border-color: var(--bunk-accent); }
     .demo-notes { margin-top: 0.18rem; }
-    .demo-notes ul { padding-inline-start: 1.15rem; }
-    .import-demo { --demo-ink: var(--bunk-fg); }
-    .import-demo .demo-options { margin-block: 0.8rem; }
-    .import-columns {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-      gap: 0.85rem;
-    }
-    .import-panel {
-      min-width: 0;
-      padding: 0.75rem;
-      border: 1px solid var(--bunk-border);
-      border-radius: 0.95rem;
-      background: var(--bunk-code-bg);
-    }
-    .import-panel strong { display: block; }
-    .import-panel .code-placeholder { min-block-size: 4.5rem; }
-    .import-email { font-size: 0.83rem; }
-    .import-email p { margin-block: 0.5rem; }
-    .import-email [data-mail-heading] { font-size: 1rem; }
-    .import-email [data-extra] { padding-inline-start: 0.65rem; border-inline-start: 2px solid var(--bunk-accent); }
-    .import-muted { color: var(--bunk-muted); font-size: 0.78rem; }
-    .import-choice { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; margin-block: 0.6rem; font-size: 0.82rem; }
-    .import-fields { display: grid; gap: 0.55rem; margin-block: 0.65rem; }
-    .import-fields label { display: grid; gap: 0.16rem; font-size: 0.78rem; font-weight: 650; }
-    .import-fields :is(input, textarea) {
-      min-width: 0;
-      padding: 0.35rem 0.45rem;
-      background: var(--bunk-bg);
-      color: var(--bunk-fg);
-      border: 1px solid var(--bunk-border);
-      border-radius: 0.45rem;
-      font: inherit;
-      font-weight: normal;
-    }
-    .import-fields small { font-weight: normal; }
-    .import-result {
-      padding: 0.55rem;
-      border: 1px solid var(--bunk-border);
-      border-radius: 0.65rem;
-      background: var(--bunk-bg);
-      font-size: 0.84rem;
-    }
-    .import-result strong { margin-bottom: 0.32rem; }
+    .demo-notes .demo-options { margin-bottom: 0.8rem; }
+    .demo-notes ol { padding-inline-start: 1.25rem; }
     td, th { vertical-align: top; }
   </style>
 </head>
@@ -228,73 +251,11 @@
 
   <nav class="bunk-toc" aria-label="On this page"></nav>
 
-  <h2 id="email-import-prototype">Fill in a return from an email screenshot</h2>
-  <p>Share the screenshot with Wallet. It reads the drop-off code and fills in the details it can identify. The examples below use the two real emails, with the live codes and personal details removed.</p>
-  <div class="return-demo import-demo" id="import-demo">
-    <div>
-      <div class="demo-options" role="group" aria-label="Example return email">
-        <button type="button" data-mail="zalando" aria-pressed="true">Zalando email</button>
-        <button type="button" data-mail="amazon" aria-pressed="false">Amazon email</button>
-      </div>
-      <div class="import-choice">
-        <label><input type="checkbox" data-crop> Code-only crop</label>
-        <label data-extra-option hidden><input type="checkbox" data-include-extra> Add sample instructions</label>
-      </div>
-      <div class="import-columns">
-        <div class="import-panel import-email" role="group" aria-label="Example input screenshot">
-          <strong>Redacted email preview</strong>
-          <div data-mail-text>
-            <p class="import-muted" data-mail-from></p>
-            <strong data-mail-heading></strong>
-            <div data-mail-lines></div>
-          </div>
-          <div class="code-placeholder">Drop-off QR hidden in this preview</div>
-          <div data-extra hidden>
-            <strong>Fictional follow-up screenshot</strong>
-            <div data-extra-lines></div>
-          </div>
-        </div>
-        <div class="import-panel" role="group" aria-label="Editable return details">
-          <strong>Review return</strong>
-          <div class="import-muted" role="status" data-import-status></div>
-          <div class="import-fields">
-            <label>Card name <input type="text" data-import-name placeholder="Shop and item"></label>
-            <label>Carrier <input type="text" data-import-carrier placeholder="Carrier from the instructions"></label>
-            <div class="demo-actions" role="group" aria-label="Common carriers">
-              <button type="button" data-carrier="DHL">DHL</button><button type="button" data-carrier="PostNL">PostNL</button>
-              <button type="button" data-carrier="UPS">UPS</button><button type="button" data-carrier="DPD">DPD</button>
-              <button type="button" data-carrier="GLS">GLS</button><button type="button" data-carrier="InPost">InPost</button>
-            </div>
-            <label>Drop off by <input type="date" data-import-deadline><small class="import-muted" data-date-source></small></label>
-            <label>Drop-off instructions <textarea data-import-notes rows="3" placeholder="Location, packaging or parcel count"></textarea></label>
-            <label>Return reference <input type="text" data-import-reference placeholder="Optional"></label>
-          </div>
-          <div class="import-result" aria-label="Parcel drop-off card preview">
-            <strong data-preview-name></strong>
-            <div class="demo-actions">
-              <span class="demo-chip" data-preview-carrier></span>
-              <span class="demo-chip" data-preview-deadline></span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <ul>
-    <li>Gmail shows the inbox and the open email side by side in both screenshots. Use text from the open message around the QR. In the Zalando example, an Amazon return appears in the inbox pane. In the Amazon example, the inbox shows an unrelated parcel marked “Expected today”.</li>
-    <li>Extract the shop, item or parcel name, carrier, last drop-off date and any explicit cutoff time. Keep useful details such as locker or counter instructions, packaging, parcel count and a labelled return reference on the card’s detail screen.</li>
-    <li>Use the earlier of an explicit return-by date and an explicit code expiry. Leave the date blank for an ambiguous date, a date mentioned only in the order or email header, or a generic return window. Leave the carrier blank when the screenshot just says to visit a drop-off point.</li>
-    <li>Keep the code with its own instructions when a screenshot has several barcodes or mentions several parcels. A second screenshot can fill missing fields for the selected return while preserving your edits.</li>
-    <li>Keep the return pending when the email confirms that the shop accepted the request. The parcel moves to Archive when you mark it dropped off or its deadline passes.</li>
-  </ul>
-  <p>The prototype uses redacted email text. In Android, the barcode reader decodes the code and the bundled Latin model from Google ML Kit reads the text on the device. Wallet saves the selected code and reviewed fields and uses the screenshot only during import. <a href="https://developers.google.com/ml-kit/vision/text-recognition/v2/android">Android text recognition</a> · <a href="https://developers.google.com/ml-kit/terms">ML Kit data handling</a></p>
-
-  <h2 id="dropoffs-prototype">Parcel drop-off in the main grid</h2>
-  <p>Pending returns sit between Coming up and All cards. They use the same tiles as the other cards, with the carrier under the parcel name and the deadline in the date pill.</p>
+  <h2 id="dropoffs-prototype">Parcel drop-off mockup</h2>
   <div class="return-demo" id="return-demo">
     <div class="demo-phone" role="group" aria-label="Interactive Wallet screen">
       <div class="demo-home" data-home>
-        <div class="demo-header"><strong>Wallet</strong><span>10 cards</span></div>
+        <div class="demo-header"><strong>Wallet</strong><span data-card-count></span></div>
         <div class="demo-main" aria-label="Card grid">
           <div>
             <div class="demo-section-label">Coming up</div>
@@ -304,7 +265,7 @@
             <div class="demo-section-label" id="demo-dropoffs-label">Parcel drop-off</div>
             <div class="demo-grid" role="group" aria-labelledby="demo-dropoffs-label" data-cards></div>
           </div>
-          <div>
+          <div data-all-cards>
             <div class="demo-section-label">All cards</div>
             <div class="demo-grid">
               <div class="demo-loyalty">Decathlon<span class="demo-monogram" aria-hidden="true">D</span></div>
@@ -326,35 +287,107 @@
         <div class="demo-actions demo-feedback" data-feedback hidden>
           <span role="status" data-status></span><button type="button" data-undo>Undo</button>
         </div>
-        <div class="demo-bottom" aria-hidden="true"><span>⋯</span><span>Search</span><span>+</span></div>
+        <div class="demo-bottom"><button type="button" aria-label="More" aria-expanded="false" data-more>⋯</button><span>Search</span><span aria-hidden="true">+</span></div>
       </div>
+      <div class="demo-menu-items" role="group" aria-label="More" data-menu hidden>
+        <button type="button" data-menu-import>Add parcel return</button>
+        <button type="button" data-menu-archive>Archive</button>
+        <button type="button" data-menu-close>Cancel</button>
+      </div>
+      <form class="demo-form" aria-label="New parcel return" data-form hidden>
+        <div class="demo-header"><strong>New card</strong><span>Parcel return</span></div>
+        <div class="demo-main demo-form-body">
+          <label class="demo-field">Name<input name="name" placeholder="e.g. Vinted · Boots" maxlength="80" required></label>
+          <label class="demo-field">Carrier (optional)<input name="carrier" maxlength="60" autocomplete="off"></label>
+          <div class="demo-actions" role="group" aria-label="Carrier suggestions" data-carriers>
+            <button type="button" class="demo-pill">DHL</button>
+            <button type="button" class="demo-pill">PostNL</button>
+            <button type="button" class="demo-pill">UPS</button>
+            <button type="button" class="demo-pill">DPD</button>
+            <button type="button" class="demo-pill">GLS</button>
+            <button type="button" class="demo-pill">Mondial Relay</button>
+          </div>
+          <label class="demo-field">Drop off by<input name="deadline" type="date"></label>
+          <label class="demo-field">Drop-off instructions<textarea name="note" rows="2" maxlength="180"></textarea></label>
+          <label class="demo-field">Drop-off code · QR<input value="wallet-demo" readonly></label>
+        </div>
+        <div class="demo-form-footer">
+          <button type="button" class="demo-pill" data-form-cancel>Cancel</button>
+          <button type="submit" class="demo-pill demo-primary">Save</button>
+        </div>
+      </form>
       <div class="demo-code-view" data-code-view hidden>
-        <div class="demo-header"><strong data-code-retailer></strong><span data-code-name></span></div>
-        <div class="demo-actions" data-code-labels></div>
-        <div class="code-placeholder">Drop-off code preview</div>
-        <div class="demo-actions"><button type="button" data-close>Done</button><button type="button" data-complete>Mark dropped off</button></div>
+        <div class="demo-code-toolbar"><span data-code-state>Swipe down to close</span><button type="button" class="demo-pill" aria-pressed="false" data-brightness>Full brightness</button></div>
+        <div class="demo-header"><strong data-code-name></strong><span data-code-carrier></span></div>
+        <div class="demo-main">
+          <div class="demo-return-panel">
+            <canvas width="232" height="232" role="img" aria-label="Sample drop-off QR code" data-sample-code></canvas>
+            <p data-code-deadline></p>
+            <p data-code-note></p>
+            <button type="button" class="demo-pill" data-resize>Larger code</button>
+          </div>
+        </div>
+        <div class="demo-actions" data-code-actions>
+          <button type="button" class="demo-pill" data-complete>Mark dropped off</button>
+          <button type="button" class="demo-pill" data-restore>Restore</button>
+          <button type="button" class="demo-pill demo-primary" data-close>Done</button>
+        </div>
+      </div>
+      <div class="demo-archive" data-archive hidden>
+        <div class="demo-header"><strong>Archive</strong><span>Returns</span></div>
+        <div class="demo-main" data-archive-cards></div>
+        <div class="demo-form-footer"><button type="button" class="demo-pill demo-primary" data-archive-close>Done</button></div>
       </div>
     </div>
     <div class="demo-notes">
+      <p>Every drop-off row pushes <strong>All cards</strong> farther down the same grid. Select <strong>11 drop-offs</strong> and scroll past the last parcel.</p>
       <div class="demo-options" role="group" aria-label="Prototype scenario">
-        <button type="button" data-scenario="several" aria-pressed="true">3 drop-offs</button>
+        <button type="button" data-scenario="two" aria-pressed="true">2 drop-offs</button>
+        <button type="button" data-scenario="many" aria-pressed="false">11 drop-offs</button>
         <button type="button" data-scenario="one" aria-pressed="false">1 drop-off</button>
-        <button type="button" data-scenario="none" aria-pressed="false">None</button>
+        <button type="button" data-scenario="none" aria-pressed="false">No drop-offs</button>
         <button type="button" data-scenario="no-favourites" aria-pressed="false">No favourites</button>
       </div>
-      <p>Scroll the grid, then tap a return to open its code. Try <strong>Mark dropped off</strong> to see the section update.</p>
-      <ul>
-        <li>Cards with deadlines appear first. Search finds returns by shop, parcel or carrier.</li>
-        <li>Finished and expired returns go to <strong>Archive → Returns</strong>. The section disappears when there’s nothing to drop off.</li>
-      </ul>
+      <button type="button" class="demo-primary" data-start-import>Try a sample import</button>
+      <ol>
+        <li>Give the parcel a name and tap <strong>Mondial Relay</strong>. Leave the deadline blank if the shop gave you none.</li>
+        <li>Tap <strong>Save</strong> to see the sample QR. Tap <strong>Done</strong> to find the parcel under <strong>Parcel drop-off</strong>.</li>
+        <li>Open the parcel and tap <strong>Mark dropped off</strong>. Try <strong>Undo</strong> or find the parcel in <strong>⋯ → Archive</strong>. Keep the carrier’s confirmation for proof.</li>
+      </ol>
     </div>
   </div>
+
+  <h2 id="dropoff-ux-ideas">Parcel drop-off UX ideas</h2>
+  <ol>
+    <li><strong>Put Return screenshot under ＋.</strong> Add it to the scanner’s import options so the shortcut also works for the first return. After reading the QR, open a short form with the parcel name, carrier chips and optional deadline. Put packing notes and code settings under <strong>More details</strong>.</li>
+    <li><strong>Jump to All cards when the list is long.</strong> Add a small <strong>All cards ↓</strong> action beside the Parcel drop-off heading when the returns fill most of the visible grid. It scrolls to the All cards heading. Every return still has a full-sized tile in the grid.</li>
+    <li><strong>Let me plan the trip.</strong> Offer <strong>Remind me tomorrow</strong> or <strong>This weekend</strong> for an open return. A reminder opens the QR card. An entered shop deadline controls expiry, and marking the return dropped off clears its reminder.</li>
+    <li><strong>Make a multi-parcel handoff easier.</strong> When you have at least two returns for the same carrier, offer <strong>Next DHL return</strong> after you mark one dropped off. Put the parcel name above the QR so you can match it to the package you’re handing over.</li>
+  </ol>
+
+  <h2 id="return-code-validity">How long is a return code valid?</h2>
+  <p>Leave <strong>Drop off by</strong> optional. The published windows vary by shop and service, and they use dates such as receipt or payment. By the time you save a screenshot in Wallet, some of the window may already have passed.</p>
+  <table>
+    <thead><tr><th scope="col">Provider</th><th scope="col">Published guidance</th></tr></thead>
+    <tbody>
+      <tr><td>Zalando Netherlands</td><td>Its return FAQ says the return code is valid for 30 days. It also gives a separate return window measured from delivery. <a href="https://www.zalando.nl/faq/Returns-and-Refunds/how-can-i-return-my-order.html?_rfl=en">Zalando return FAQ</a></td></tr>
+      <tr><td>PostNL</td><td>A webshop’s digital return barcode is valid for at least 9 days after you receive it. <a href="https://www.postnl.nl/klantenservice/zelf-iets-retour-sturen/digitale-barcode/">PostNL digital returns</a></td></tr>
+      <tr><td>DHL eCommerce</td><td>Its printless shipping FAQ says the QR can be used once and stays valid until scanned. For a webshop return, follow the instructions provided for that parcel. <a href="https://www.dhlecommerce.nl/en/consument/ship-without-printing-a-label">DHL printerless shipping</a></td></tr>
+      <tr><td>Mondial Relay</td><td>Its French FAQ quotes one month from payment for a QR linked to a purchased shipping label. For a retail return, the return process comes from the shop. <a href="https://www.mondialrelay.fr/faq/envoyer-un-colis/que-faire-si-mon-qr-code-ne-fonctionne-pas-illisible-non-reconnu-ou-expire/">QR validity</a> · <a href="https://www.mondialrelay.fr/faq/recevoir-un-colis/je-souhaite-retourner-une-commande-comment-faire/">Retail returns</a></td></tr>
+      <tr><td>Amazon.nl</td><td>Its terms mention 14 days to send goods after notifying Amazon of a withdrawal. Check <strong>View instructions</strong> in the original email for the parcel’s drop-off date. <a href="https://m.media-amazon.com/images/G/37/legal/Amazon.nl_Gebruiks-_en_verkoopvoorwaarden_28_03_2025_v2.pdf#page=13">Amazon.nl terms</a></td></tr>
+    </tbody>
+  </table>
+  <p>A date entered from the shop’s instructions drives reminders and archiving. If the instructions give different dates for sending the parcel and using the code, enter the earlier one.</p>
+
+  <h2 id="drop-off-proof">Proof of drop-off</h2>
+  <p>Tap <strong>Mark dropped off</strong> after the carrier accepts the parcel. Keep the carrier’s receipt, email or SMS until the refund is settled. A QR on a receipt may help you find the tracking record. Saving the receipt preserves the carrier’s confirmation and handoff date together. A tracking number you want handy can go in the card’s notes.</p>
+  <p>DHL lockers send a receipt by email or SMS, and Mondial Relay sends an email after a return is handed in at a staffed point. PostNL’s digital barcode workflow sends a shipping confirmation by email. <a href="https://www.dhlecommerce.nl/nl/consument/faq/dhl-pakketautomaat-ontvangstbewijs">DHL locker receipts</a> · <a href="https://www.mondialrelay.nl/faq/een-pakket-versturen/welk-bewijs-van-afgifte-heb-ik-als-ik-mijn-pakket-afgeef/">Mondial Relay proof of drop-off</a> · <a href="https://www.postnl.nl/klantenservice/zelf-iets-retour-sturen/digitale-barcode/">PostNL shipping confirmations</a></p>
 
   <h2 id="workflow">The workflow in Wallet</h2>
   <div class="bunk-steps">
     <section data-title="Save">
       <p>Open the QR code in the retailer’s email or app. Share the downloaded image or PDF to Wallet, or share a screenshot that shows the complete code. Choose <strong>Parcel return</strong> in the save form or code chooser. You can also use <strong>More → Add parcel return</strong> to pick the file. If several codes appear, match the previews with the shop’s instructions. Wallet’s camera can also read the code from another screen.</p>
-      <p>Review the name, carrier and <strong>Drop off by</strong> date filled from the image. Tap a carrier chip or type a carrier when needed. Use <strong>Add instructions screenshot</strong> if the shop put details on another screen. The code and a name are enough to save.</p>
+      <p>Give the return a name. Tap a carrier chip or type the carrier, and set <strong>Drop off by</strong> when the retailer provides a date. The code and a name are enough to save.</p>
     </section>
     <section data-title="Show">
       <p>Open the card from <strong>Parcel drop-off</strong> between Coming up and All cards, or search for the retailer, item or carrier. The code opens on a white panel with <strong>Full brightness</strong> and <strong>Larger code</strong>.</p>
@@ -404,7 +437,7 @@
   <p>Wallet stores the carrier in the card’s saved details and reuses its deadline and completion time, so the existing backup and encrypted export include the return. Older Wallet builds read the new kind as <strong>Other</strong>. Reminders identify the deadline without exposing the merchant or code, and automatic shortcuts, widgets and Quick Settings skip return cards. Import and display work offline with downloaded files.</p>
 
   <h2 id="verification">What to verify before release</h2>
-  <p>ZXing-C++ 3.1.1, the version used by Wallet, decoded the Amazon and Zalando QR codes from the complete screenshots at Wallet’s import size in a local test. An Android share-sheet test still needs to verify the barcode and autofill together.</p>
+  <p>ZXing-C++ 3.1.1, the version used by Wallet, decoded the Amazon and Zalando QR codes from the complete screenshots at Wallet’s import size in a local test. An Android share-sheet test still needs to verify the import on a phone.</p>
   <ol>
     <li>Import a real Amazon and a real Zalando return through the Android share sheet, including a screenshot and a PDF if available. Compare the decoded contents and format of Wallet’s rendered code with each source. Return cards preserve leading and trailing whitespace because it can be part of the issued code.</li>
     <li>Test a file with several distinct codes, a duplicate import and two packages for the same shop. Check that the selected code and parcel name stay paired, including after closing and reopening the app.</li>
@@ -414,145 +447,34 @@
 </article>
 <script>
   (() => {
-    const root = document.querySelector('#import-demo');
-    const find = (name) => root.querySelector(`[data-${name}]`);
-    const buttons = [...root.querySelectorAll('[data-mail]')];
-    const samples = {
-      zalando: {
-        from: 'Zalando Team',
-        heading: 'Return to Zalando',
-        lines: [
-          'Zalando has received the return request.',
-          'Show this DHL return code on your phone at drop-off.',
-          'Remove or cover the old shipping label.',
-          'The code is also available under Returns in your account during the return period.',
-        ],
-        name: 'Zalando return',
-        carrier: 'DHL',
-        notes: 'Show the code on your phone at drop-off. Remove or cover the old shipping label.',
-        status: 'QR, DHL and packing instructions found. Add the deadline if it is shown in your account.',
-        extra: {
-          lines: ['Drop off by 4 December 2026.', 'The QR code expires on 6 December 2026.'],
-          returnBy: '2026-12-04',
-          codeExpiry: '2026-12-06',
-        },
-      },
-      amazon: {
-        from: 'Amazon.nl',
-        heading: 'Return request accepted',
-        lines: [
-          'Amazon will issue the refund after receiving the items.',
-          'View instructions',
-          'Return code',
-        ],
-        name: 'Amazon return',
-        status: 'QR and shop found. Open View instructions and share a screenshot of the drop-off details.',
-        extra: {
-          lines: ['Drop off at a DHL eCommerce ServicePoint by 8 December 2026.', 'Seal the parcel and cover the old label.', 'Return reference · DEMO-AMZ-207'],
-          carrier: 'DHL eCommerce',
-          returnBy: '2026-12-08',
-          notes: 'Drop off at a DHL ServicePoint. Seal the parcel and cover the old label.',
-          reference: 'DEMO-AMZ-207',
-        },
-      },
-    };
-    const formatDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const shortDate = (value) => formatDate.format(new Date(value));
-    const editedFields = new Set();
-    let selected = 'zalando';
-
-    function showLines(target, lines) {
-      target.replaceChildren(...lines.map((text) => {
-        const paragraph = document.createElement('p');
-        paragraph.textContent = text;
-        return paragraph;
-      }));
-    }
-
-    function updatePreview() {
-      const deadline = find('import-deadline').value;
-      find('preview-name').textContent = find('import-name').value.trim() || 'Parcel return';
-      find('preview-carrier').textContent = find('import-carrier').value.trim() || 'Carrier not set';
-      find('preview-deadline').textContent = deadline ? `Drop off by ${shortDate(deadline)}` : 'No deadline set';
-    }
-
-    function fillDraft() {
-      const sample = samples[selected];
-      const crop = find('crop').checked;
-      const extra = !crop && find('include-extra').checked ? sample.extra : null;
-      find('mail-from').textContent = sample.from;
-      find('mail-heading').textContent = sample.heading;
-      showLines(find('mail-lines'), sample.lines);
-      showLines(find('extra-lines'), extra?.lines ?? []);
-      find('mail-text').hidden = crop;
-      find('extra-option').hidden = !sample.extra || crop;
-      find('extra').hidden = !extra;
-      const deadline = [sample.returnBy, sample.codeExpiry, extra?.returnBy, extra?.codeExpiry].filter(Boolean).sort()[0] ?? '';
-      const carrier = extra?.carrier ?? sample.carrier ?? '';
-      const notes = extra?.notes ?? sample.notes ?? '';
-      const reference = extra?.reference ?? sample.reference ?? '';
-      const fields = { name: sample.name, carrier, deadline, notes, reference };
-      for (const [field, value] of Object.entries(fields)) {
-        const input = find(`import-${field}`);
-        if (!editedFields.has(input)) input.value = crop ? '' : value;
-      }
-      find('import-status').textContent = crop
-        ? 'QR visible. Add a name or share the full screenshot.'
-        : extra ? 'Drop-off details updated from the sample instructions.' : sample.status;
-      if (!editedFields.has(find('import-deadline'))) {
-        find('date-source').textContent = crop || !deadline ? '' : extra?.codeExpiry && deadline < extra.codeExpiry
-          ? `${shortDate(deadline)} is earlier than the QR expiry on ${shortDate(extra.codeExpiry)}.`
-          : 'From the return-by date in the instructions.';
-      }
-      updatePreview();
-    }
-
-    for (const button of buttons) {
-      button.addEventListener('click', () => {
-        selected = button.dataset.mail;
-        editedFields.clear();
-        find('crop').checked = false;
-        find('include-extra').checked = false;
-        for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
-        fillDraft();
-      });
-    }
-    find('crop').addEventListener('change', () => {
-      editedFields.clear();
-      fillDraft();
-    });
-    find('include-extra').addEventListener('change', fillDraft);
-    for (const carrier of root.querySelectorAll('[data-carrier]')) {
-      carrier.addEventListener('click', () => {
-        const field = find('import-carrier');
-        field.value = carrier.dataset.carrier;
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-    }
-    root.querySelector('.import-fields').addEventListener('input', (event) => {
-      editedFields.add(event.target);
-      if (event.target === find('import-deadline')) find('date-source').textContent = '';
-      updatePreview();
-    });
-    fillDraft();
-  })();
-
-  (() => {
     const root = document.querySelector('#return-demo');
     const find = (name) => root.querySelector(`[data-${name}]`);
     const examples = [
-      { id: 'shoes', retailer: 'Zalando', name: 'Running shoes', carrier: 'DHL eCommerce', deadline: '4 Dec', urgent: true },
-      { id: 'headphones', retailer: 'Amazon', name: 'Headphones', carrier: 'DHL eCommerce', deadline: '8 Dec' },
-      { id: 'shirt', retailer: 'H&M', name: 'Linen shirt', carrier: 'PostNL' },
+      { id: 'shoes', name: 'Zalando · Running shoes', carrier: 'DHL', deadline: '2026-12-04' },
+      { id: 'boots', name: 'Vinted · Boots', carrier: 'Mondial Relay', deadline: '2026-12-08' },
+      { id: 'adapter', name: 'Amazon · USB adapter' },
     ];
-    const scenarios = { several: examples, one: examples.slice(0, 1), none: [], 'no-favourites': examples };
-    const home = find('home');
-    const code = find('code-view');
+    const firstTwo = examples.slice(0, 2);
+    const many = [...examples, ...Array.from({ length: 8 }, (_, index) => ({
+      id: `parcel-${index + 1}`,
+      name: `Return parcel ${index + 1}`,
+      carrier: ['PostNL', 'UPS', 'DPD', 'GLS'][index % 4],
+    }))];
+    const scenarios = { two: firstTwo, many, one: examples.slice(0, 1), none: [], 'no-favourites': firstTwo };
+    const views = { home: find('home'), form: find('form'), code: find('code-view'), archive: find('archive') };
+    const form = views.form;
+    const name = form.elements.namedItem('name');
+    const carrier = form.elements.namedItem('carrier');
     const cards = find('cards');
     const scenarioButtons = [...root.querySelectorAll('[data-scenario]')];
-    let active = [...examples];
+    const carrierButtons = [...find('carriers').querySelectorAll('button')];
+    const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+    const sampleCode = find('sample-code');
+    let active = [...firstTwo];
+    let archive = [];
     let selected = null;
-    let dropped = null;
+    let lastDropped = null;
+    let nextId = 1;
 
     function element(tag, classes, text) {
       const node = document.createElement(tag);
@@ -561,80 +483,226 @@
       return node;
     }
 
-    function labels(parcel) {
-      const carrier = element('span', 'demo-chip', parcel.carrier || 'Carrier not set');
-      const deadline = element('span', 'demo-chip', parcel.deadline ? `Drop off by ${parcel.deadline}` : 'No deadline set');
-      if (parcel.urgent) deadline.dataset.urgent = '';
-      return [carrier, deadline];
+    function show(view, focus) {
+      for (const [key, node] of Object.entries(views)) node.hidden = key !== view;
+      if (focus) focus.focus({ preventScroll: true });
     }
 
     function render() {
       find('dropoffs').hidden = active.length === 0;
-      cards.replaceChildren(...active.map((parcel) => {
+      const count = 8 + active.length;
+      find('card-count').textContent = `${count} cards`;
+      const sorted = [...active].sort((a, b) => {
+        const deadlineOrder = (a.deadline || '9999').localeCompare(b.deadline || '9999');
+        return deadlineOrder || a.name.localeCompare(b.name);
+      });
+      cards.replaceChildren(...sorted.map((parcel) => {
         const button = element('button', 'demo-loyalty demo-return-card', '');
         button.type = 'button';
         button.dataset.parcel = parcel.id;
-        const [carrier, date] = labels(parcel);
-        const monogram = element('span', 'demo-monogram', parcel.retailer[0]);
+        const monogram = element('span', 'demo-monogram', parcel.name[0].toLocaleUpperCase());
         monogram.setAttribute('aria-hidden', 'true');
-        button.append(monogram, element('strong', '', `${parcel.retailer} · ${parcel.name}`), element('span', 'demo-return-name', carrier.textContent), date);
+        button.append(monogram, element('strong', '', parcel.name), element('span', 'demo-chip', parcel.carrier || 'Carrier unknown'));
         button.addEventListener('click', () => open(parcel));
         return button;
       }));
+      find('archive-cards').replaceChildren(...(archive.length ? archive.map((parcel) => {
+        const button = element('button', '', '');
+        button.type = 'button';
+        button.dataset.archivedParcel = parcel.id;
+        button.append(element('strong', '', parcel.name), element('span', '', 'Dropped off · Today'));
+        button.addEventListener('click', () => open(parcel));
+        return button;
+      }) : [element('span', '', 'No archived returns')]));
+    }
+
+    function setMenu(open) {
+      find('menu').hidden = !open;
+      find('more').setAttribute('aria-expanded', String(open));
+      find(open ? 'menu-import' : 'more').focus({ preventScroll: true });
+    }
+
+    function updateCarrierChips() {
+      for (const chip of carrierButtons) {
+        chip.setAttribute('aria-pressed', String(chip.textContent.toLowerCase() === carrier.value.trim().toLowerCase()));
+      }
+    }
+
+    function startImport() {
+      if (!find('menu').hidden) setMenu(false);
+      form.reset();
+      name.setCustomValidity('');
+      form.querySelector('.demo-main').scrollTop = 0;
+      updateCarrierChips();
+      show('form', name);
+    }
+
+    function setLarge(large) {
+      sampleCode.toggleAttribute('data-large', large);
+      find('resize').textContent = large ? 'Smaller code' : 'Larger code';
     }
 
     function open(parcel) {
       selected = parcel;
-      find('code-retailer').textContent = parcel.retailer;
+      const archived = archive.includes(parcel);
+      find('code-state').textContent = archived ? 'Archived' : 'Parcel return';
       find('code-name').textContent = parcel.name;
-      find('code-labels').replaceChildren(...labels(parcel));
-      home.hidden = true;
-      code.hidden = false;
-      find('close').focus({ preventScroll: true });
+      find('code-carrier').textContent = parcel.carrier || 'Parcel return';
+      const deadline = find('code-deadline');
+      deadline.hidden = !parcel.deadline;
+      deadline.textContent = parcel.deadline ? `Drop off by ${day.format(new Date(parcel.deadline + 'T12:00:00'))}` : '';
+      const note = find('code-note');
+      note.hidden = !parcel.note;
+      note.textContent = parcel.note || '';
+      find('complete').hidden = archived;
+      find('restore').hidden = !archived;
+      find('brightness').setAttribute('aria-pressed', 'false');
+      setLarge(false);
+      show('code', find('close'));
+      views.code.querySelector('.demo-main').scrollTop = 0;
     }
 
-    function close() {
-      const id = selected?.id;
+    function goHome(id) {
       selected = null;
-      code.hidden = true;
-      home.hidden = false;
-      cards.querySelector(`[data-parcel="${id}"]`)?.focus({ preventScroll: true });
+      const tile = cards.querySelector(`[data-parcel="${id}"]`);
+      show('home', tile || find('more'));
+      tile?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    function closeCode() {
+      if (archive.includes(selected)) {
+        const row = find('archive-cards').querySelector(`[data-archived-parcel="${selected.id}"]`);
+        show('archive', row || find('archive-close'));
+        selected = null;
+      } else {
+        goHome(selected?.id);
+      }
+    }
+
+    function clearUndo() {
+      lastDropped = null;
+      find('feedback').hidden = true;
+      find('status').textContent = '';
     }
 
     for (const button of scenarioButtons) {
       button.addEventListener('click', () => {
         const scenario = button.dataset.scenario;
         active = [...scenarios[scenario]];
-        dropped = null;
+        archive = [];
+        selected = null;
+        clearUndo();
+        find('menu').hidden = true;
+        find('more').setAttribute('aria-expanded', 'false');
         find('favourites').hidden = scenario === 'no-favourites';
-        find('feedback').hidden = true;
-        find('status').textContent = '';
         for (const option of scenarioButtons) option.setAttribute('aria-pressed', String(option === button));
         render();
-        close();
-        button.focus({ preventScroll: true });
+        show('home', button);
+        views.home.querySelector('.demo-main').scrollTop = 0;
       });
     }
-    find('close').addEventListener('click', close);
-    code.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+    find('more').addEventListener('click', () => setMenu(find('menu').hidden));
+    find('menu-close').addEventListener('click', () => setMenu(false));
+    find('menu-import').addEventListener('click', startImport);
+    find('start-import').addEventListener('click', startImport);
+    find('menu-archive').addEventListener('click', () => {
+      setMenu(false);
+      show('archive', find('archive-close'));
+    });
+    find('archive-close').addEventListener('click', () => goHome());
+    find('form-cancel').addEventListener('click', () => goHome());
+    name.addEventListener('input', () => name.setCustomValidity(''));
+    carrier.addEventListener('input', updateCarrierChips);
+    for (const chip of carrierButtons) {
+      chip.addEventListener('click', () => {
+        carrier.value = chip.textContent;
+        updateCarrierChips();
+      });
+    }
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!name.value.trim()) {
+        name.setCustomValidity('Enter a card name.');
+        name.reportValidity();
+        return;
+      }
+      const fields = new FormData(form);
+      const parcel = {
+        id: `sample-${nextId++}`,
+        name: name.value.trim(),
+        carrier: carrier.value.trim(),
+        deadline: fields.get('deadline'),
+        note: fields.get('note').trim(),
+      };
+      active.push(parcel);
+      render();
+      open(parcel);
+    });
+    find('brightness').addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') === 'false'));
+    });
+    find('resize').addEventListener('click', () => setLarge(!sampleCode.hasAttribute('data-large')));
+    find('close').addEventListener('click', closeCode);
     find('complete').addEventListener('click', () => {
-      if (!selected) return;
-      dropped = { parcel: selected, index: active.indexOf(selected) };
-      active.splice(dropped.index, 1);
-      find('status').textContent = `${selected.name} moved to Archive.`;
+      lastDropped = selected;
+      active = active.filter((parcel) => parcel !== selected);
+      archive.unshift(selected);
+      find('status').textContent = `${selected.name} marked dropped off`;
       find('feedback').hidden = false;
       render();
-      close();
+      goHome();
       find('undo').focus({ preventScroll: true });
     });
-    find('undo').addEventListener('click', () => {
-      if (!dropped) return;
-      active.splice(dropped.index, 0, dropped.parcel);
+    function restore(parcel) {
+      archive = archive.filter((item) => item !== parcel);
+      active.push(parcel);
+      if (lastDropped === parcel) clearUndo();
       render();
-      cards.querySelector(`[data-parcel="${dropped.parcel.id}"]`)?.focus();
-      find('feedback').hidden = true;
-      dropped = null;
+      goHome(parcel.id);
+    }
+    find('undo').addEventListener('click', () => restore(lastDropped));
+    find('restore').addEventListener('click', () => restore(selected));
+    root.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (!find('menu').hidden) setMenu(false);
+      else if (!views.code.hidden) closeCode();
+      else if (!views.form.hidden || !views.archive.hidden) goHome();
     });
+
+    // A synthetic QR encoding only the string "wallet-demo".
+    const modules = [
+      '111111101101001111111',
+      '100000100101101000001',
+      '101110101001001011101',
+      '101110101111001011101',
+      '101110100101101011101',
+      '100000101000001000001',
+      '111111101010101111111',
+      '000000001100100000000',
+      '010101111010111101101',
+      '111011000111100111011',
+      '100010110010011101101',
+      '101110011001001001000',
+      '011100110010100100011',
+      '000000001000010100111',
+      '111111101111010011110',
+      '100000101011100100001',
+      '101110100010110100010',
+      '101110101110000011111',
+      '101110100100111110101',
+      '100000101010110010000',
+      '111111100100001111010',
+    ];
+    const ink = sampleCode.getContext('2d');
+    const quiet = 4;
+    const scale = sampleCode.width / (modules.length + quiet * 2);
+    ink.fillStyle = 'white';
+    ink.fillRect(0, 0, sampleCode.width, sampleCode.height);
+    ink.fillStyle = 'black';
+    modules.forEach((row, y) => [...row].forEach((value, x) => {
+      if (value === '1') ink.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+    }));
     render();
   })();
 </script>

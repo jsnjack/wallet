@@ -12,11 +12,6 @@ import androidx.camera.core.ImageProxy
 import androidx.core.graphics.createBitmap
 import io.github.jsnjack.wallet.core.CodeChoice
 import io.github.jsnjack.wallet.core.CodeFormat
-import io.github.jsnjack.wallet.core.ReturnFacts
-import io.github.jsnjack.wallet.core.ReturnScreenshot
-import io.github.jsnjack.wallet.core.ReturnText
-import io.github.jsnjack.wallet.core.ScreenshotBounds
-import io.github.jsnjack.wallet.core.ScreenshotLine
 import zxingcpp.BarcodeReader
 import zxingcpp.BarcodeReader.Result as Barcode
 import java.io.File
@@ -28,13 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * draw again. [page] is where in the file it was found (0 for an image);
  * [altFormat] is another format the same text was printed in there.
  */
-data class ReadCode(
-    val text: String,
-    val format: CodeFormat,
-    val page: Int = 0,
-    val altFormat: CodeFormat? = null,
-    val returnFacts: ReturnFacts? = null,
-)
+data class ReadCode(val text: String, val format: CodeFormat, val page: Int = 0, val altFormat: CodeFormat? = null)
 
 /** Outcome of reading an image or a PDF. */
 sealed interface FileReadResult {
@@ -87,60 +76,11 @@ class CodeReader(liveCamera: Boolean) {
         }
     }
 
-    /** Reads codes and optionally their surrounding return text. Throws [IOException] when the file cannot be opened. */
-    suspend fun readImage(context: Context, uri: Uri): FileReadResult {
+    /** Reads every code in the image at [uri]. Throws [IOException] when it cannot be opened. */
+    fun readImage(context: Context, uri: Uri): FileReadResult {
         val bitmap = decode(context, uri)
         return try {
-            val found = read(bitmap)
-            val facts = returnSuggestions(bitmap, found.filter { it.format.toCodeFormat() != null })
-            summarize(found.map { 0 to it }, returnFacts = facts)
-        } finally {
-            bitmap.recycle()
-        }
-    }
-
-    private suspend fun returnSuggestions(bitmap: Bitmap, codes: List<Barcode>): Map<Barcode, ReturnFacts?> {
-        if (codes.isEmpty()) return emptyMap()
-        val screenshot = ReturnScreenshot(ReturnImageText.lines(bitmap), bitmap.width)
-        val suggestions = codes.associateWith { code ->
-            val others = codes.filter { it.text != code.text }.map { it.bounds() }
-            screenshot.around(code.bounds(), others)?.let { ReturnText.read(it, explicit = true) }
-        }.toMutableMap()
-        // A wide mail app can show a text-heavy inbox beside the open message. OCR the message separately
-        // to keep a bad full-screen reading or a merged line from discarding the fields around the QR.
-        val divide = bitmap.width * 3 / 8
-        val right = codes.filter { it.bounds().x >= divide }
-        if (bitmap.width * 3 < bitmap.height * 4 || right.map { it.text }.distinct().size != 1 ||
-            right.any { it.bounds().left < bitmap.width * 2 / 5 }
-        ) return suggestions
-        val split = screenshot.hasSplitAt(divide)
-        if (!split && right.any { suggestions[it]?.recognizedReturn == true }) return suggestions
-        val pane = Bitmap.createBitmap(bitmap, divide, 0, bitmap.width - divide, bitmap.height)
-        try {
-            val lines = ReturnImageText.lines(pane)
-            val ordered = lines.sortedWith(compareBy<ScreenshotLine> { it.bounds.top }.thenBy { it.bounds.left })
-            val isolated = ReturnText.read(ordered.joinToString("\n") { it.text }, explicit = true)
-            for (code in right) {
-                if (isolated?.recognizedReturn == true || (suggestions[code] == null && isolated != null)) suggestions[code] = isolated
-            }
-        } finally {
-            pane.recycle()
-        }
-        return suggestions
-    }
-
-    /** Reads an extra screenshot for the return with [code]. A different visible QR requires its own card. */
-    suspend fun readReturnInstructions(context: Context, uri: Uri, code: String): ReturnFacts? {
-        val bitmap = decode(context, uri)
-        return try {
-            val found = read(bitmap)
-            val match = found.firstOrNull { it.text == code }
-            if (match == null && found.any { it.format.toCodeFormat()?.square == true }) return null
-            if (match == null) {
-                ReturnScreenshot(ReturnImageText.lines(bitmap), bitmap.width).instructions()
-            } else {
-                returnSuggestions(bitmap, found)[match]
-            }
+            summarize(read(bitmap).map { 0 to it })
         } finally {
             bitmap.recycle()
         }
@@ -198,26 +138,15 @@ class CodeReader(liveCamera: Boolean) {
     private fun read(bitmap: Bitmap): List<Barcode> = reader.read(bitmap).filter { it.error == null && !it.text.isNullOrEmpty() }
 
     // [results] pairs each code with the page it was found on.
-    private fun summarize(
-        results: List<Pair<Int, Barcode>>,
-        pages: List<String?> = emptyList(),
-        returnFacts: Map<Barcode, ReturnFacts?> = emptyMap(),
-    ): FileReadResult {
+    private fun summarize(results: List<Pair<Int, Barcode>>, pages: List<String?> = emptyList()): FileReadResult {
         if (results.isEmpty()) return FileReadResult.Nothing
-        val codes = results.mapNotNull { (page, r) ->
-            r.format.toCodeFormat()?.let { ReadCode(r.text!!, it, page, returnFacts = returnFacts[r]) }
-        }.distinctBy { Triple(it.text, it.format, it.page) }
+        val codes = results.mapNotNull { (page, r) -> r.format.toCodeFormat()?.let { ReadCode(r.text!!, it, page) } }.distinct()
         if (codes.isEmpty()) return FileReadResult.Unsupported
         // A ticket prints its code as a QR code and a barcode: keep one, and remember the other format for the switch.
         val formats = codes.groupBy({ it.text }, { it.format })
         val kept = CodeChoice.onePerText(codes, { it.text }, { it.format })
             .map { it.copy(altFormat = CodeChoice.alternative(it.format, formats.getValue(it.text))) }
         return FileReadResult.Found(kept, pages, codes.distinctBy { it.text to it.format })
-    }
-
-    private fun Barcode.bounds(): ScreenshotBounds {
-        val corners = position.run { listOf(topLeft, topRight, bottomRight, bottomLeft) }
-        return ScreenshotBounds(corners.minOf { it.x }, corners.minOf { it.y }, corners.maxOf { it.x }, corners.maxOf { it.y })
     }
 
     private fun decode(context: Context, uri: Uri): Bitmap {

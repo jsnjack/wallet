@@ -85,8 +85,7 @@ fun CardTile(
     large: Boolean = false,
     count: Int = 1,
     date: CardDate? = null,
-    subtitle: String? = null,
-    dateLabel: String? = null,
+    label: String? = null,
 ) {
     val content = Color(CardLooks.contentColor(color))
     val ghost = if (content == Color.White) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.16f)
@@ -134,27 +133,24 @@ fun CardTile(
                     val members = if (kind == CardKind.BOARDING_PASS) R.plurals.tile_passengers else R.plurals.tile_tickets
                     Text(pluralStringResource(members, count, count), color = content.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
                 }
-                if (subtitle != null) {
-                    Text(subtitle, color = content, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
             }
             if (pinned) Badge(R.drawable.ic_star_filled, stringResource(R.string.badge_favourite), content)
             if (locked) Badge(R.drawable.ic_lock_filled, stringResource(R.string.badge_locked), content)
         }
-        val chip = dateLabel ?: date?.let { whenText(it) }
+        val chip = label ?: date?.let { whenText(it) }
         if (chip != null) {
             val side = if (large) 14.dp else 10.dp
-            DateChip(chip, date?.tone ?: DateTone.PLAIN, Modifier.align(Alignment.BottomStart).padding(start = side, end = side, bottom = if (large) 12.dp else 9.dp))
+            TileChip(chip, date?.tone ?: DateTone.PLAIN, Modifier.align(Alignment.BottomStart).padding(start = side, end = side, bottom = if (large) 12.dp else 9.dp))
         }
     }
 }
 
 /**
- * When a card's date is, as a small pill: white for an event today, amber
+ * The small pill for a carrier or date: white for an event today, amber
  * for an end within a week, faint for a card not valid yet, dark otherwise.
  */
 @Composable
-private fun DateChip(label: String, tone: DateTone, modifier: Modifier) {
+private fun TileChip(label: String, tone: DateTone, modifier: Modifier) {
     val (background, text) = when (tone) {
         DateTone.NOW -> Color.White to colorResource(R.color.accent_on_white)
         DateTone.WARN -> colorResource(R.color.chip_warn) to colorResource(R.color.chip_warn_text)

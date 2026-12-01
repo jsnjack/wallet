@@ -34,18 +34,6 @@ object DraftJson {
         val validFrom: String? = null,
         val usedAt: Long? = null,
         val codeTyped: Boolean = false,
-        val returnSuggestion: ReturnSuggestionDto? = null,
-    )
-
-    @Serializable
-    private data class ReturnSuggestionDto(
-        val shop: String? = null,
-        val item: String? = null,
-        val carrier: String? = null,
-        val deadline: String? = null,
-        val instructions: String? = null,
-        val reference: String? = null,
-        val recognizedReturn: Boolean = false,
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -85,9 +73,6 @@ object DraftJson {
         validFrom = validFrom?.toString(),
         usedAt = usedAt,
         codeTyped = codeTyped,
-        returnSuggestion = returnSuggestion?.let {
-            ReturnSuggestionDto(it.shop, it.item, it.carrier, it.deadline?.toString(), it.instructions, it.reference, it.recognizedReturn)
-        },
     )
 
     private fun DraftDto.toDraft(): CardDraft? {
@@ -114,9 +99,6 @@ object DraftJson {
             validFrom = DayTime.parse(validFrom),
             usedAt = usedAt,
             codeTyped = codeTyped,
-            returnSuggestion = returnSuggestion?.let {
-                ReturnFacts(it.shop, it.item, it.carrier, DayTime.parse(it.deadline), it.instructions, it.reference, it.recognizedReturn)
-            },
         )
     }
 }

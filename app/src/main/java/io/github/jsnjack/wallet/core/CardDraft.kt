@@ -34,7 +34,6 @@ data class CardDraft(
     val validFrom: DayTime? = null,
     val usedAt: Long? = null,
     val codeTyped: Boolean = false,
-    val returnSuggestion: ReturnFacts? = null,
 ) {
     /** The colour the card gets: the chosen one, the brand's, or one derived from the name. */
     val effectiveColor: Int
@@ -57,7 +56,6 @@ data class CardDraft(
     fun withCode(typed: String): CardDraft =
         copy(
             code = typed,
-            returnSuggestion = returnSuggestion.takeIf { typed == code },
             format = if (formatChosen || kind == CardKind.PARCEL_RETURN) format else CodeNumbers.guessFormat(typed),
             codeTyped = true,
         )
