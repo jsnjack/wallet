@@ -20,6 +20,7 @@ import io.github.jsnjack.wallet.core.CardDates
 import io.github.jsnjack.wallet.core.CardDraft
 import io.github.jsnjack.wallet.core.CardGroups
 import io.github.jsnjack.wallet.core.CardJson
+import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.CardOrder
 import io.github.jsnjack.wallet.core.DraftJson
@@ -99,6 +100,12 @@ sealed interface UiEvent {
 
     /** A message from plural resources about [count] items. */
     data class Counted(@param:PluralsRes val text: Int, val count: Int) : UiEvent
+}
+
+/** Codes from one file, with the original formats available when picking a drop-off code. */
+data class ImportChoices(val file: FileReadResult.Found, val nameHint: String?, val forReturn: Boolean) {
+    /** The codes the chooser can offer in its current mode. */
+    val codes: List<ReadCode> get() = if (forReturn) file.originalCodes else file.codes
 }
 
 /** State and actions for every screen. */
@@ -197,6 +204,9 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     /** The card in the form, or null outside it. */
     val draft = MutableStateFlow<CardDraft?>(null)
 
+    /** Existing return offered when a draft has the same drop-off code. */
+    val duplicateReturn = MutableStateFlow<Card?>(null)
+
     /** Changes whenever the form shows another card, so its error marks and pickers start afresh. */
     val formKey = MutableStateFlow(0)
 
@@ -208,11 +218,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     private val queue = ArrayDeque<CardDraft>()
 
     /** Codes found in one file when there are several to choose from. */
-    val choices = MutableStateFlow<List<ReadCode>?>(null)
-
-    // What came with the file behind [choices], applied to whichever code is picked.
-    private var choiceHint: String? = null
-    private var choicePages: List<String?> = emptyList()
+    val choices = MutableStateFlow<ImportChoices?>(null)
 
     /** How long archived cards are kept. */
     val retention: StateFlow<Retention> = settings.retention
@@ -305,6 +311,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         val stack = _stack.value
         if (stack.size <= 1) return false
         if (stack.last() == Screen.Form) {
+            dismissDuplicateReturn()
             draft.value = null
             clearQueue()
         }
@@ -346,6 +353,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     // A new start from outside the app: an open form, its import queue and a code chooser are left behind.
     private fun resetTo(screen: Screen) {
+        dismissDuplicateReturn()
         draft.value = null
         clearQueue()
         dismissChoices()
@@ -393,20 +401,30 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
      * details; [nameHint] names the card when nothing else does, such as the
      * text that came with a card shared from another phone.
      */
-    fun onScanned(code: ReadCode, nameHint: String? = null, pages: List<String?> = emptyList()) {
+    fun onScanned(code: ReadCode) = showReadCode(code, null, emptyList(), forReturn = false)
+
+    private fun showReadCode(code: ReadCode, nameHint: String?, pages: List<String?>, forReturn: Boolean) {
         dismissChoices()
-        val draft = draftFor(code, nameHint, pages, LocalDate.now(zone))
+        val draft = draftFor(code, nameHint, pages, LocalDate.now(zone), forReturn)
         if (_stack.value.lastOrNull() == Screen.Scan) showForm(draft, replaceTop = true) else openFormFromOutside(draft)
     }
 
     /** A code was picked from several in one file. */
-    fun onChosen(code: ReadCode) = onScanned(code, choiceHint, choicePages)
+    fun onChosen(code: ReadCode) {
+        val choice = choices.value ?: return
+        if (code in choice.codes) showReadCode(code, choice.nameHint, choice.file.pages, choice.forReturn)
+    }
+
+    /** Selects whether the chooser is picking a single return code. */
+    fun chooseForReturn(forReturn: Boolean) {
+        choices.value = choices.value?.copy(forReturn = forReturn)
+    }
 
     /** Opens one form per code in the chooser, each filled from its own page, like several tickets in one PDF. */
     fun addAllChoices() {
-        val codes = choices.value ?: return
+        val choice = choices.value?.takeUnless { it.forReturn } ?: return
         val today = LocalDate.now(zone)
-        val drafts = codes.map { draftFor(it, choiceHint, choicePages, today) }
+        val drafts = choice.codes.map { draftFor(it, choice.nameHint, choice.file.pages, today, forReturn = false) }
         dismissChoices()
         clearQueue()
         queue.addAll(drafts.drop(1))
@@ -417,16 +435,18 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     /** Closes the chooser for files with several codes. */
     fun dismissChoices() {
         choices.value = null
-        choiceHint = null
-        choicePages = emptyList()
     }
 
     // The form for [code]: what its barcode says, then its page's text, then the hint for a name.
-    private fun draftFor(code: ReadCode, nameHint: String?, pages: List<String?>, today: LocalDate): CardDraft {
-        val file = pages.filterNotNull().joinToString("\n").ifBlank { null }
-        val facts = TicketText.readPage(pages.getOrNull(code.page), file, today, code.text)
-        val scanned = CardDraft.scanned(code.text, code.format, today).copy(altFormat = code.altFormat)
-            .let { draft -> facts?.let(draft::withTicket) ?: draft }
+    private fun draftFor(code: ReadCode, nameHint: String?, pages: List<String?>, today: LocalDate, forReturn: Boolean): CardDraft {
+        val scanned = if (forReturn) {
+            CardDraft(code = code.text, format = code.format, formatChosen = true, kind = CardKind.PARCEL_RETURN)
+        } else {
+            val file = pages.filterNotNull().joinToString("\n").ifBlank { null }
+            val facts = TicketText.readPage(pages.getOrNull(code.page), file, today, code.text)
+            CardDraft.scanned(code.text, code.format, today).copy(altFormat = code.altFormat)
+                .let { draft -> facts?.let(draft::withTicket) ?: draft }
+        }
         val hint = nameHint?.lineSequence()?.firstOrNull()?.trim()?.take(MAX_NAME_HINT).orEmpty()
         return if (scanned.name.isBlank() && hint.isNotEmpty()) scanned.copy(name = hint) else scanned
     }
@@ -436,7 +456,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
      * opens the form, named after [nameHint] when the code has no name of its
      * own; several open a chooser.
      */
-    fun importFile(uri: Uri, fromShare: Boolean, nameHint: String? = null) {
+    fun importFile(uri: Uri, fromShare: Boolean, nameHint: String? = null, forReturn: Boolean = false) {
         viewModelScope.launch {
             if (fromShare) ready.first { it }
             busy.value = true
@@ -448,13 +468,17 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 }
                 when {
                     Pkpass.looksLikePkpass(bytes) -> {
-                        val draft = withContext(Dispatchers.Default) {
-                            Pkpass.read(bytes, LocalDate.now(zone), System.currentTimeMillis(), zone)
+                        if (forReturn) {
+                            events.send(UiEvent.Message(R.string.message_return_file_type))
+                        } else {
+                            val draft = withContext(Dispatchers.Default) {
+                                Pkpass.read(bytes, LocalDate.now(zone), System.currentTimeMillis(), zone)
+                            }
+                            openFormFromOutside(draft)
                         }
-                        openFormFromOutside(draft)
                     }
-                    isPdf(bytes) -> handleRead(withContext(Dispatchers.IO) { CodeReader(liveCamera = false).readPdf(context, bytes) }, nameHint)
-                    else -> handleRead(withContext(Dispatchers.Default) { CodeReader(liveCamera = false).readImage(context, uri) }, nameHint)
+                    isPdf(bytes) -> handleRead(withContext(Dispatchers.IO) { CodeReader(liveCamera = false).readPdf(context, bytes) }, nameHint, forReturn)
+                    else -> handleRead(withContext(Dispatchers.Default) { CodeReader(liveCamera = false).readImage(context, uri) }, nameHint, forReturn)
                 }
             } catch (e: IOException) {
                 Log.w(LOG_TAG, "file import failed: ${e.message}")
@@ -485,10 +509,10 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
             if (fromShare) ready.first { it }
             busy.value = true
             val today = LocalDate.now(zone)
-            val drafts = withContext(Dispatchers.Default) {
+            val results = withContext(Dispatchers.Default) {
                 val reader = CodeReader(liveCamera = false)
-                uris.mapNotNull { uri ->
-                    val result = try {
+                uris.map { uri ->
+                    try {
                         reader.readImage(getApplication(), uri)
                     } catch (e: IOException) {
                         Log.w(LOG_TAG, "screenshot import skipped one image: ${e.message}")
@@ -502,12 +526,17 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                         Log.w(LOG_TAG, "screenshot import skipped one image: ${e::class.simpleName}")
                         null
                     }
-                    (result as? FileReadResult.Found)?.codes?.first()?.let { CardDraft.scanned(it.text, it.format, today) }
                 }
             }
             busy.value = false
-            val missing = uris.size - drafts.size
+            val found = results.filterIsInstance<FileReadResult.Found>()
+            val drafts = found.mapNotNull { image ->
+                image.codes.singleOrNull()?.let { code -> CardDraft.scanned(code.text, code.format, today).copy(altFormat = code.altFormat) }
+            }
+            val missing = uris.size - found.size
+            val ambiguous = found.size - drafts.size
             if (missing > 0) events.send(UiEvent.Counted(R.plurals.message_screenshots_without_code, missing))
+            if (ambiguous > 0) events.send(UiEvent.Counted(R.plurals.message_screenshots_with_multiple_codes, ambiguous))
             if (drafts.isEmpty()) return@launch
             clearQueue()
             queue.addAll(drafts.drop(1))
@@ -516,14 +545,13 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         }
     }
 
-    private suspend fun handleRead(result: FileReadResult, nameHint: String?) {
+    private suspend fun handleRead(result: FileReadResult, nameHint: String?, forReturn: Boolean) {
         when (result) {
-            is FileReadResult.Found -> if (result.codes.size == 1) {
-                onScanned(result.codes.single(), nameHint, result.pages)
-            } else {
-                choiceHint = nameHint
-                choicePages = result.pages
-                choices.value = result.codes
+            is FileReadResult.Found -> {
+                val selection = ImportChoices(result, nameHint, forReturn)
+                val code = selection.codes.singleOrNull()
+                if (code != null) showReadCode(code, nameHint, result.pages, forReturn)
+                else choices.value = selection
             }
             FileReadResult.Unsupported -> events.send(UiEvent.Message(R.string.message_unsupported_code))
             FileReadResult.Nothing -> events.send(UiEvent.Message(R.string.message_no_code_in_file))
@@ -544,6 +572,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     // Shows [next] in the form.
     private fun present(next: CardDraft) {
+        dismissDuplicateReturn()
         draft.value = next
         formKey.value++
     }
@@ -575,10 +604,15 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         if (current.problem() != null || saving) return
         saving = true
         viewModelScope.launch {
+            val candidate = current.toCard(UUID.randomUUID().toString(), System.currentTimeMillis())
             val saved = try {
-                store.save(current.toCard(UUID.randomUUID().toString(), System.currentTimeMillis()))
+                store.save(candidate, reuseMatchingReturn = true)
             } finally {
                 saving = false
+            }
+            if (saved.id != candidate.id) {
+                if (draft.value == current && _stack.value.lastOrNull() == Screen.Form) duplicateReturn.value = saved
+                return@launch
             }
             if (saved.expires != null || saved.event != null) permission.trySend(Unit)
             val next = queue.removeFirstOrNull()
@@ -595,6 +629,20 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 }
             }
         }
+    }
+
+    /** Closes the duplicate-return prompt and leaves the draft available for editing. */
+    fun dismissDuplicateReturn() {
+        duplicateReturn.value = null
+    }
+
+    /** Opens the matching saved return, moving on from the duplicate draft. */
+    fun openDuplicateReturn() {
+        val id = duplicateReturn.value?.id ?: return
+        dismissDuplicateReturn()
+        if (store.get(id) == null || _stack.value.lastOrNull() != Screen.Form) return
+        skipDraft()
+        openCard(id)
     }
 
     /** Deletes [cardId]; the snackbar offers undo. */
@@ -622,21 +670,25 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         viewModelScope.launch { cards.forEach { store.save(it.copy(deleted = false, updatedAt = System.currentTimeMillis())) } }
     }
 
-    /** Moves a voucher or ticket to the archive; the snackbar offers undo. */
+    /** Moves a spent card or a dropped-off parcel to the archive; the snackbar offers undo. */
     fun markUsed(cardId: String) {
         val card = store.get(cardId) ?: return
         // The code screen may have opened at another ticket of the same show; it closes either way.
         val group = CardGroups.members(card, current.value).map { it.id }.toSet() + cardId
         viewModelScope.launch {
             val now = System.currentTimeMillis()
-            store.update(cardId, now) { it.copy(usedAt = now) }
+            val marked = store.update(cardId, now) {
+                it.takeUnless { saved -> saved.kind == CardKind.PARCEL_RETURN && agenda.isArchived(saved, LocalDateTime.now(zone)) }?.copy(usedAt = now)
+            } ?: return@launch
             _stack.value = _stack.value.filterNot { it is Screen.Code && it.cardId in group }
-            events.send(UiEvent.MarkedUsed(card))
+            events.send(UiEvent.MarkedUsed(marked))
         }
     }
 
-    /** Puts a used card back among the current ones. */
-    fun restore(cardId: String) = changeCard(cardId) { it.copy(usedAt = null) }
+    /** Clears the completion time. An undo with [markedAt] applies only to that completion. */
+    fun restore(cardId: String, markedAt: Long? = null) = changeCard(cardId) {
+        if (markedAt == null || it.usedAt == markedAt) it.copy(usedAt = null) else it
+    }
 
     /** Keeps the favourites in the order [ids], after a drag in the rail; widgets and shortcuts follow. */
     fun arrangeFavourites(ids: List<String>) {

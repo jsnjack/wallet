@@ -9,7 +9,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import io.github.jsnjack.wallet.core.Card
+import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardVersions
+import io.github.jsnjack.wallet.core.ParcelReturns
 import io.github.jsnjack.wallet.core.Usage
 
 /** All cards, held in memory and written through to SQLite. */
@@ -43,8 +45,11 @@ class CardStore(context: Context) {
     /** The card with [id], unless it is deleted. */
     fun get(id: String): Card? = _cards.value.firstOrNull { it.id == id }
 
-    /** Saves a card the user added or changed; its "last changed" time moves forward. */
-    suspend fun save(card: Card): Card = mutex.withLock {
+    /** Saves a card or, when [reuseMatchingReturn] is set, returns an existing card with the same drop-off code. */
+    suspend fun save(card: Card, reuseMatchingReturn: Boolean = false): Card = mutex.withLock {
+        if (reuseMatchingReturn && card.kind == CardKind.PARCEL_RETURN) {
+            ParcelReturns.matching(all.values, card)?.let { return@withLock it }
+        }
         val stamped = CardVersions.saved(card, all[card.id])
         write(listOf(stamped))
         stamped

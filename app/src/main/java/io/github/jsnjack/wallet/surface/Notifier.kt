@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import io.github.jsnjack.wallet.MainActivity
 import io.github.jsnjack.wallet.R
 import io.github.jsnjack.wallet.core.Card
+import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.FlightChange
 import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
@@ -40,28 +41,67 @@ object Notifier {
     private const val REMINDER_ID_BASE = 1000
     private const val REMINDER_ID_RANGE = 100_000
     private const val FLIGHT_ID_BASE = 200_000
+    private const val RETURN_REMINDER_ID = 300_000
 
     /**
      * Shows [today] (or removes the notification), with [live] information
      * and a [progress] bar ([FlightProgress]) when it is a flight, and posts
      * reminders not posted before.
      */
-    fun update(context: Context, today: UpNext?, live: LiveFlight?, progress: Int?, reminders: List<Card>, settings: AppSettings) {
+    fun update(
+        context: Context,
+        today: UpNext?,
+        live: LiveFlight?,
+        progress: Int?,
+        reminders: List<Card>,
+        pendingReturns: List<Card>,
+        settings: AppSettings,
+    ) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!settings.notifications.value || !manager.areNotificationsEnabled()) {
             manager.cancel(TODAY_ID)
+            updateReturnReminders(context, manager, emptyList(), emptyList(), settings)
             return
         }
         createChannels(context, manager)
         if (today == null) manager.cancel(TODAY_ID) else manager.notify(TODAY_ID, todayNotification(context, today, live, progress))
 
-        val due = reminders.associateBy { "${it.id}@${it.expires?.date}" }
+        val due = reminders.filterNot { it.kind == CardKind.PARCEL_RETURN }.associateBy { "${it.id}@${it.expires?.date}" }
         val posted = settings.postedReminders
         due.filterKeys { it !in posted }.values.forEach { card ->
             manager.notify(REMINDER_ID_BASE + Math.floorMod(card.id.hashCode(), REMINDER_ID_RANGE), reminder(context, card))
         }
         settings.postedReminders = due.keys
+        updateReturnReminders(context, manager, pendingReturns, reminders.filter { it.kind == CardKind.PARCEL_RETURN }, settings)
     }
+
+    private fun updateReturnReminders(
+        context: Context,
+        manager: NotificationManager,
+        pending: List<Card>,
+        due: List<Card>,
+        settings: AppSettings,
+    ) {
+        val posted = settings.postedReturnReminders
+        val pendingKeys = pending.map(::returnReminderKey).toSet()
+        val stillPending = posted.intersect(pendingKeys)
+        (posted - stillPending).forEach { key -> manager.cancel(key.substringBeforeLast('@'), RETURN_REMINDER_ID) }
+        val toPost = due.associateBy(::returnReminderKey).filterKeys { it in pendingKeys && it !in stillPending }
+        toPost.values.forEach { card ->
+            val reminder = Notification.Builder(context, CHANNEL_REMINDERS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.notify_return_title))
+                .setContentText(context.getString(R.string.notify_return_text))
+                .setContentIntent(openCard(context, card.id))
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .build()
+            manager.notify(card.id, RETURN_REMINDER_ID, reminder)
+        }
+        settings.postedReturnReminders = stillPending + toPost.keys
+    }
+
+    private fun returnReminderKey(card: Card): String = "${card.id}@${card.expires}"
 
     private fun createChannels(context: Context, manager: NotificationManager) {
         manager.createNotificationChannels(
@@ -193,6 +233,7 @@ object Notifier {
     private fun openCard(context: Context, cardId: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
             .setAction(Shortcuts.ACTION_SHOW_CARD)
+            .setIdentifier(cardId)
             .putExtra(Shortcuts.EXTRA_CARD_ID, cardId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return PendingIntent.getActivity(

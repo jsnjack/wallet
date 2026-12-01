@@ -19,6 +19,7 @@
     <string name="shortcut_scan_long">Scan a new card</string>
 
     <string name="kind_loyalty">Loyalty card</string>
+    <string name="kind_parcel_return">Parcel return</string>
     <string name="kind_membership">Membership</string>
     <string name="kind_voucher">Voucher</string>
     <string name="kind_gift_card">Gift card</string>
@@ -41,6 +42,7 @@
     <string name="menu_lock">Require unlock</string>
     <string name="menu_unlock">Stop requiring unlock</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_add_return">Add parcel return</string>
 
     <string name="delete_title">Delete %s?</string>
     <string name="delete_body">The card is removed from this phone and, at the next backup, from its Google backup.</string>
@@ -55,6 +57,7 @@
     <string name="action_save">Save</string>
     <string name="action_undo">Undo</string>
     <string name="action_add_card">Add a card</string>
+    <string name="action_open_return">Open return</string>
     <string name="action_clear_search">Clear search</string>
     <string name="action_copy_number">Copy number</string>
     <string name="action_unlock">Unlock</string>
@@ -83,6 +86,9 @@
     <string name="form_name">Name</string>
     <string name="form_name_placeholder">Card name</string>
     <string name="form_number">Number · %s</string>
+    <string name="form_return_code">Drop-off code · %s</string>
+    <string name="form_return_carrier">Carrier (optional)</string>
+    <string name="form_return_deadline">Drop off by</string>
     <string name="form_format">Code type</string>
     <string name="form_change_format">Change code type</string>
     <string name="form_kind">Kind</string>
@@ -144,10 +150,13 @@
     <string name="archive_vouchers">Vouchers</string>
     <string name="archive_trips">Trips</string>
     <string name="archive_tickets">Tickets</string>
+    <string name="archive_returns">Returns</string>
     <string name="archive_kept_forever">Archived cards are kept until you delete them.</string>
     <string name="archive_kept_for">Archived cards are deleted after %s.</string>
-    <string name="archive_empty">Used vouchers, expired cards and past tickets and flights appear here.</string>
+    <string name="archive_empty">Used vouchers, past tickets and flights, dropped-off returns and expired cards appear here.</string>
     <string name="archive_used">Used %s</string>
+    <string name="archive_dropped_off">Dropped off %s</string>
+    <string name="archive_return_deadline_passed">Deadline passed · %s</string>
     <string name="archive_expired">Expired %s</string>
     <string name="archive_past">%s</string>
 
@@ -161,6 +170,7 @@
     <string name="up_next_valid">Valid from today</string>
     <string name="up_next_valid_from">Valid from %s</string>
     <string name="when_ends">Ends %s</string>
+    <string name="return_drop_off_by">Drop off by %s</string>
     <string name="when_from">From %s</string>
     <string name="grid_coming_up">Coming up</string>
     <string name="grid_all_cards">All cards</string>
@@ -186,6 +196,8 @@
     <string name="notify_valid_today">Valid from today.</string>
     <string name="notify_valid_from_at">Valid from %s today.</string>
     <string name="notify_reminder_title">%s expires tomorrow</string>
+    <string name="notify_return_title">Parcel return deadline</string>
+    <string name="notify_return_text">Tap to show the drop-off code.</string>
     <string name="notify_reminder_text">Tap to show the card.</string>
     <string name="channel_flights">Flight changes</string>
     <string name="channel_flights_description">Gate changes, new departure times and cancellations for your boarding passes.</string>
@@ -194,6 +206,9 @@
     <string name="flight_belt_value">Belt %s</string>
 
     <string name="choose_code_title">Several codes found</string>
+    <string name="choose_return_title">Choose the drop-off code</string>
+    <string name="choose_return_row">Code %d</string>
+    <string name="choose_return_page">Code %1$d · page %2$d</string>
     <plurals name="choose_tickets_title">
         <item quantity="one">%d ticket in this file</item>
         <item quantity="other">%d tickets in this file</item>
@@ -212,9 +227,11 @@
     <string name="code_expires">Expires %s</string>
     <string name="code_valid_from">Valid from %s</string>
     <string name="code_expired">Expired %s</string>
+    <string name="code_return_deadline_passed">Deadline passed · %s</string>
     <string name="code_pin">PIN %s</string>
     <string name="code_pin_hidden">PIN hidden</string>
     <string name="code_used">Used</string>
+    <string name="code_dropped_off">Dropped off</string>
     <string name="code_past">Past</string>
     <string name="detail_seat">Seat</string>
     <string name="detail_gate">Gate</string>
@@ -243,6 +260,7 @@
 
     <string name="action_restore">Restore</string>
     <string name="action_mark_used">Mark as used</string>
+    <string name="action_mark_dropped_off">Mark dropped off</string>
     <string name="action_skip">Skip</string>
     <string name="action_save_next">Save and next</string>
     <string name="action_remove">Remove</string>
@@ -302,10 +320,18 @@
     <string name="retention_forever">Forever</string>
 
     <string name="message_marked_used">%s marked as used</string>
+    <string name="message_return_dropped_off">%s marked dropped off</string>
+    <string name="message_return_file_type">Choose a screenshot or PDF containing the drop-off code.</string>
+    <string name="return_already_saved">Return already saved</string>
+    <string name="return_already_saved_body">%s has the same drop-off code.</string>
     <string name="message_file_unreadable">The file could not be read.</string>
     <string name="message_no_code_in_file">No code found in this file.</string>
     <plurals name="message_screenshots_without_code">
         <item quantity="one">%d screenshot had no readable code.</item>
         <item quantity="other">%d screenshots had no readable code.</item>
+    </plurals>
+    <plurals name="message_screenshots_with_multiple_codes">
+        <item quantity="one">%d screenshot has several codes. Import it on its own and pick the right code.</item>
+        <item quantity="other">%d screenshots have several codes. Import each one on its own and pick the right code.</item>
     </plurals>
 </resources>

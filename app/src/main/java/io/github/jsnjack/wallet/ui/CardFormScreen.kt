@@ -75,6 +75,7 @@ import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CodeFormat
 import io.github.jsnjack.wallet.core.CodeNumbers
 import io.github.jsnjack.wallet.core.DayTime
+import io.github.jsnjack.wallet.core.ParcelReturns
 import io.github.jsnjack.wallet.core.Detail
 import io.github.jsnjack.wallet.core.DraftProblem
 import io.github.jsnjack.wallet.core.Flight
@@ -162,7 +163,7 @@ fun CardFormScreen(vm: WalletViewModel) {
             WalletField(
                 value = current.code,
                 onValueChange = { code -> update { it.withCode(code) } },
-                label = stringResource(R.string.form_number, current.format.label),
+                label = stringResource(if (current.kind == CardKind.PARCEL_RETURN) R.string.form_return_code else R.string.form_number, current.format.label),
                 singleLine = current.format.linear,
                 maxLines = 3,
                 isError = showProblem && (problem == DraftProblem.CODE_MISSING || problem == DraftProblem.CODE_NOT_DRAWABLE),
@@ -181,7 +182,7 @@ fun CardFormScreen(vm: WalletViewModel) {
             }
             SectionLabel(stringResource(R.string.form_kind))
             val kindLabels = CardKind.entries.associateWith { stringResource(kindLabel(it)) }
-            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }) { kind -> update { it.copy(kind = kind) } }
+            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }) { kind -> update { it.withKind(kind) } }
 
             KindFields(current, showProblem && problem == DraftProblem.BALANCE_INVALID, update)
 
@@ -238,14 +239,25 @@ private fun KindFields(draft: CardDraft, balanceError: Boolean, update: ((CardDr
     when (draft.kind) {
         CardKind.TICKET -> DayTimeField(stringResource(R.string.form_event), draft.event) { value -> update { it.copy(event = value) } }
         CardKind.BOARDING_PASS -> FlightFields(draft, update)
+        CardKind.PARCEL_RETURN -> WalletField(
+            value = ParcelReturns.carrier(draft.details).orEmpty(),
+            onValueChange = { carrier -> update { it.copy(details = ParcelReturns.withCarrier(it.details, carrier)) } },
+            label = stringResource(R.string.form_return_carrier),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
         else -> Unit
     }
     if (draft.kind in STARTING_KINDS || draft.validFrom != null) {
         DayTimeField(stringResource(R.string.form_valid_from), draft.validFrom) { value -> update { it.copy(validFrom = value) } }
     }
     // Any kind can carry an end date from a pass or an earlier kind; it archives the card, so it must be visible.
-    if (draft.kind in EXPIRING_KINDS || draft.expires != null) {
-        DayTimeField(stringResource(R.string.form_expires), draft.expires) { value -> update { it.copy(expires = value) } }
+    if (draft.kind == CardKind.PARCEL_RETURN || draft.kind in EXPIRING_KINDS || draft.expires != null) {
+        DayTimeField(
+            stringResource(if (draft.kind == CardKind.PARCEL_RETURN) R.string.form_return_deadline else R.string.form_expires),
+            draft.expires,
+        ) { value -> update { it.copy(expires = value) } }
     }
     if (draft.kind == CardKind.GIFT_CARD) {
         WalletField(
@@ -268,7 +280,13 @@ private fun KindFields(draft: CardDraft, balanceError: Boolean, update: ((CardDr
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (draft.kind in DETAIL_KINDS || draft.details.isNotEmpty()) DetailsEditor(draft.details) { list -> update { it.copy(details = list) } }
+    val parcelReturn = draft.kind == CardKind.PARCEL_RETURN
+    val otherDetails = if (parcelReturn) draft.details.filterNot(ParcelReturns::isCarrier) else draft.details
+    if (draft.kind in DETAIL_KINDS || otherDetails.isNotEmpty()) {
+        DetailsEditor(otherDetails) { list ->
+            update { it.copy(details = if (parcelReturn) ParcelReturns.withCarrier(list, ParcelReturns.carrier(it.details).orEmpty()) else list) }
+        }
+    }
 }
 
 @Composable

@@ -95,6 +95,7 @@ import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CardOrder
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
+import io.github.jsnjack.wallet.core.ParcelReturns
 import io.github.jsnjack.wallet.core.LiveFlight
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.UpNextReason
@@ -444,7 +445,12 @@ private fun upNextLabel(item: UpNext): String = when (item.reason) {
         ?: stringResource(R.string.up_next_event)
     UpNextReason.STARTS_TODAY -> item.card.validFrom?.let { stringResource(R.string.up_next_valid_from, dayTimeText(it, inSentence = true)) }
         ?: stringResource(R.string.up_next_valid)
-    UpNextReason.EXPIRES_SOON -> item.card.expires?.let { stringResource(R.string.up_next_expires_at, dayTimeText(it)) }
+    UpNextReason.EXPIRES_SOON -> item.card.expires?.let {
+        stringResource(
+            if (item.card.kind == CardKind.PARCEL_RETURN) R.string.return_drop_off_by else R.string.up_next_expires_at,
+            dayTimeText(it, inSentence = item.card.kind == CardKind.PARCEL_RETURN),
+        )
+    }
         ?: stringResource(R.string.up_next_expires)
 }
 
@@ -501,6 +507,7 @@ private fun GridTile(card: Card, count: Int, date: CardDate?, vm: WalletViewMode
         kind = card.kind,
         pinned = card.pinned,
         locked = card.locked,
+        caption = if (card.kind == CardKind.PARCEL_RETURN) ParcelReturns.carrier(card.details) ?: stringResource(R.string.kind_parcel_return) else null,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
@@ -548,6 +555,7 @@ private fun CardMenuSheet(card: Card, vm: WalletViewModel, onDelete: () -> Unit,
 @Composable
 private fun MoreSheet(vm: WalletViewModel, pickers: ImportPickers, onDismiss: () -> Unit) {
     WalletSheet(onDismiss) {
+        SheetRow(stringResource(R.string.menu_add_return), R.drawable.ic_add) { onDismiss(); pickers.pickReturn() }
         SheetRow(stringResource(R.string.settings_google_wallet), R.drawable.ic_image) { onDismiss(); pickers.pickScreenshots() }
         SheetRow(stringResource(R.string.settings_pass_files), R.drawable.ic_file) { onDismiss(); pickers.pickFile() }
         SheetRow(stringResource(R.string.archive_title), R.drawable.ic_archive) { onDismiss(); vm.openArchive() }

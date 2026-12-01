@@ -40,7 +40,8 @@ data class CardDraft(
         get() = color ?: if (kind == CardKind.BOARDING_PASS) BOARDING_COLOR else Brands.exact(name)?.color ?: CardLooks.forName(name)
 
     /** The code as it will be stored. */
-    val cleanCode: String get() = CodeNumbers.clean(code, format, typed = codeTyped)
+    val cleanCode: String
+        get() = if (kind == CardKind.PARCEL_RETURN) code else CodeNumbers.clean(code, format, typed = codeTyped)
 
     /** The first reason the draft cannot be saved, or null when it can. */
     fun problem(): DraftProblem? = when {
@@ -53,7 +54,28 @@ data class CardDraft(
 
     /** The draft after the user typed [typed] as the code. */
     fun withCode(typed: String): CardDraft =
-        copy(code = typed, format = if (formatChosen) format else CodeNumbers.guessFormat(typed), codeTyped = true)
+        copy(
+            code = typed,
+            format = if (formatChosen || kind == CardKind.PARCEL_RETURN) format else CodeNumbers.guessFormat(typed),
+            codeTyped = true,
+        )
+
+    /** Changes the kind and clears ticket or voucher fields when a code is saved as a parcel return. */
+    fun withKind(selected: CardKind): CardDraft {
+        if (selected == kind || selected != CardKind.PARCEL_RETURN) return copy(kind = selected)
+        return copy(
+            kind = selected,
+            format = if (formatChosen) format else CodeFormat.QR,
+            pin = "",
+            expires = expires.takeIf { editingId != null },
+            event = null,
+            validFrom = null,
+            balanceText = "",
+            details = if (editingId != null) details else emptyList(),
+            flight = null,
+            usedAt = null,
+        )
+    }
 
     /**
      * The draft with what a ticket's text says, where the code said nothing:
@@ -62,7 +84,7 @@ data class CardDraft(
      * barcode says.
      */
     fun withTicket(facts: TicketFacts): CardDraft {
-        if (kind == CardKind.BOARDING_PASS) return this
+        if (kind == CardKind.BOARDING_PASS || kind == CardKind.PARCEL_RETURN) return this
         return copy(
             name = name.ifBlank { facts.name.orEmpty() },
             kind = when {
@@ -99,7 +121,7 @@ data class CardDraft(
         details = details.map { Detail(it.label.trim(), it.value.trim()) }.filter { it.label.isNotEmpty() || it.value.isNotEmpty() },
         flight = flight,
         // An edited code or format can leave the second format unable to draw it.
-        altFormat = altFormat?.takeIf { it != format && CodeMatrix.canEncode(cleanCode, it) },
+        altFormat = altFormat?.takeIf { kind != CardKind.PARCEL_RETURN && it != format && CodeMatrix.canEncode(cleanCode, it) },
         validFrom = validFrom,
     )
 

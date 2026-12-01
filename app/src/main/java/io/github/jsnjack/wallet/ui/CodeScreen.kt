@@ -93,6 +93,7 @@ import io.github.jsnjack.wallet.core.Detail
 import io.github.jsnjack.wallet.core.Flight
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
+import io.github.jsnjack.wallet.core.ParcelReturns
 import io.github.jsnjack.wallet.core.LiveFlight
 import io.github.jsnjack.wallet.core.Money
 import io.github.jsnjack.wallet.flight.FlightText
@@ -111,7 +112,7 @@ private const val MAX_DOTS = 7
 
 // Smaller differences from the schedule are noise, not news.
 private const val MINUTES_WORTH_SAYING = 5L
-private val MARKABLE = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD, CardKind.TICKET)
+private val MARKABLE = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD, CardKind.TICKET, CardKind.PARCEL_RETURN)
 
 /**
  * Full-screen codes; swipe sideways between the passengers on one flight or
@@ -217,6 +218,7 @@ private fun CodePage(
     onRestore: () -> Unit,
     onUnlock: () -> Unit,
 ) {
+    val parcelReturn = card.kind == CardKind.PARCEL_RETURN
     val content = Color(CardLooks.contentColor(card.color))
     val context = LocalContext.current
     val flight = card.flight
@@ -284,7 +286,7 @@ private fun CodePage(
             if (flight != null) {
                 FlightHeader(card, flight, airports, live, content)
             } else {
-                CardHeader(card, used, content)
+                CardHeader(card, used.takeUnless { parcelReturn }, content)
             }
             DetailGrid(pageDetails(card, live?.flight), content, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
 
@@ -308,21 +310,23 @@ private fun CodePage(
                             },
                             large = large,
                         )
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            when {
-                                !showCode -> stringResource(R.string.code_hidden)
-                                flight != null -> listOf(flight.passenger, flight.pnr.takeIf { it.isNotBlank() }?.let { stringResource(R.string.code_pnr, it) })
-                                    .filterNot { it.isNullOrBlank() }.joinToString(" · ")
-                                else -> CodeNumbers.display(card.code)
-                            },
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 15.sp,
-                            letterSpacing = 1.5.sp,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (!parcelReturn || !showCode) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                when {
+                                    !showCode -> stringResource(R.string.code_hidden)
+                                    flight != null -> listOf(flight.passenger, flight.pnr.takeIf { it.isNotBlank() }?.let { stringResource(R.string.code_pnr, it) })
+                                        .filterNot { it.isNullOrBlank() }.joinToString(" · ")
+                                    else -> CodeNumbers.display(card.code)
+                                },
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 15.sp,
+                                letterSpacing = 1.5.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         MetaLine(card, showCode, archived)
                         if (card.note.isNotEmpty()) {
                             Spacer(Modifier.height(6.dp))
@@ -368,16 +372,22 @@ private fun CodePage(
         ) {
             if (showCode) BarAction(R.drawable.ic_edit, stringResource(R.string.menu_edit), content, onEdit)
             // A card with a place gets Map here, at the thumb, instead of Copy: a ticket's long code is not worth copying.
-            val place = CardPlace.query(card)
-            when {
-                place != null -> BarAction(R.drawable.ic_place, stringResource(R.string.place_map), content) { openMap(context, place) }
-                showCode && flight == null -> BarAction(R.drawable.ic_copy, stringResource(R.string.action_copy_number), content) { copy(context, card) }
+            if (!parcelReturn) {
+                val place = CardPlace.query(card)
+                when {
+                    place != null -> BarAction(R.drawable.ic_place, stringResource(R.string.place_map), content) { openMap(context, place) }
+                    showCode && flight == null -> BarAction(R.drawable.ic_copy, stringResource(R.string.action_copy_number), content) { copy(context, card) }
+                }
+                if (showCode) BarAction(R.drawable.ic_share, stringResource(R.string.menu_share), content, onShare)
             }
-            if (showCode) BarAction(R.drawable.ic_share, stringResource(R.string.menu_share), content, onShare)
             Spacer(Modifier.weight(1f))
             when {
                 archived && card.usedAt != null -> BarButton(stringResource(R.string.action_restore), filled = false, onClick = onRestore)
-                !archived && card.kind in MARKABLE -> BarButton(stringResource(R.string.action_mark_used), filled = false, onClick = onMarkUsed)
+                !archived && card.kind in MARKABLE -> BarButton(
+                    stringResource(if (parcelReturn) R.string.action_mark_dropped_off else R.string.action_mark_used),
+                    filled = false,
+                    onClick = onMarkUsed,
+                )
             }
             Spacer(Modifier.width(8.dp))
             BarButton(stringResource(R.string.action_done), filled = true, onClick = onClose)
@@ -426,7 +436,11 @@ private fun CardHeader(card: Card, used: String?, content: Color) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(card.name, color = content, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-            val subtitle = card.event?.let { dayTimeText(it) } ?: stringResource(kindLabel(card.kind))
+            val subtitle = if (card.kind == CardKind.PARCEL_RETURN) {
+                ParcelReturns.carrier(card.details) ?: stringResource(R.string.kind_parcel_return)
+            } else {
+                card.event?.let { dayTimeText(it) } ?: stringResource(kindLabel(card.kind))
+            }
             Text(listOfNotNull(subtitle, used).joinToString(" · "), color = content.copy(alpha = 0.8f), fontSize = 13.sp)
             CardPlace.label(card)?.let { PlaceLabel(it, content) }
         }
@@ -544,6 +558,7 @@ private fun Airport(code: String, city: String?, content: Color, alignment: Alig
 // Live facts come first and replace a pass's own field with the same label, such as a gate printed at check-in.
 @Composable
 private fun pageDetails(card: Card, live: LiveFlight?): List<Detail> {
+    if (card.kind == CardKind.PARCEL_RETURN) return card.details.filterNot(ParcelReturns::isCarrier)
     // The place shows under the name and behind the Map button, so its venue and coordinates are not repeated here.
     val place = CardPlace.label(card)
     val flight = card.flight ?: return card.details.filterNot { it.label.equals(CardPlace.LOCATION, ignoreCase = true) || it.value.trim() == place }
@@ -557,15 +572,22 @@ private fun pageDetails(card: Card, live: LiveFlight?): List<Detail> {
 @Composable
 private fun MetaLine(card: Card, showCode: Boolean, archived: Boolean) {
     val parts = buildList {
+        val parcelReturn = card.kind == CardKind.PARCEL_RETURN
         card.validFrom?.takeIf { it.start.isAfter(LocalDateTime.now()) }?.let {
             add(stringResource(R.string.code_valid_from, dayTimeText(it, inSentence = true)))
         }
         card.expires?.let {
             val ended = !it.end.isAfter(LocalDateTime.now())
-            add(stringResource(if (ended) R.string.code_expired else R.string.code_expires, dayTimeText(it, inSentence = true)))
+            val label = when {
+                parcelReturn && ended -> R.string.code_return_deadline_passed
+                parcelReturn -> R.string.return_drop_off_by
+                ended -> R.string.code_expired
+                else -> R.string.code_expires
+            }
+            if (!parcelReturn || card.usedAt == null) add(stringResource(label, dayTimeText(it, inSentence = true)))
         }
         if (card.pin.isNotBlank()) add(if (showCode) stringResource(R.string.code_pin, card.pin) else stringResource(R.string.code_pin_hidden))
-        if (card.usedAt != null) add(stringResource(R.string.code_used))
+        if (card.usedAt != null) add(stringResource(if (parcelReturn) R.string.code_dropped_off else R.string.code_used))
         if (card.kind in Agenda.DATED_KINDS && card.event != null && archived) {
             add(stringResource(R.string.code_past))
         }

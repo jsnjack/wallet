@@ -55,6 +55,7 @@ private enum class ArchiveFilter(val label: Int, val kinds: Set<CardKind>?) {
     VOUCHERS(R.string.archive_vouchers, setOf(CardKind.VOUCHER, CardKind.GIFT_CARD)),
     TRIPS(R.string.archive_trips, setOf(CardKind.BOARDING_PASS)),
     TICKETS(R.string.archive_tickets, setOf(CardKind.TICKET)),
+    RETURNS(R.string.archive_returns, setOf(CardKind.PARCEL_RETURN)),
 }
 
 /** Used vouchers, expired cards and past tickets and flights, newest first, one group per month, in a full-height sheet. */
@@ -123,12 +124,15 @@ fun ArchiveSheet(vm: WalletViewModel) {
 private fun ArchivedRow(card: Card, archivedAt: LocalDateTime, vm: WalletViewModel) {
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val displayTime = if (card.kind == CardKind.PARCEL_RETURN && card.usedAt == null) card.expires?.start ?: archivedAt else archivedAt
     val date = DateUtils.formatDateTime(
         context,
-        archivedAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+        displayTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR,
     )
     val reason = when {
+        card.kind == CardKind.PARCEL_RETURN && card.usedAt != null -> R.string.archive_dropped_off
+        card.kind == CardKind.PARCEL_RETURN -> R.string.archive_return_deadline_passed
         card.usedAt != null -> R.string.archive_used
         card.expires != null && !card.expires.end.isAfter(archivedAt) -> R.string.archive_expired
         else -> R.string.archive_past

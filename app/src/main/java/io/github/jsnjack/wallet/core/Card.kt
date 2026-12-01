@@ -1,7 +1,7 @@
 package io.github.jsnjack.wallet.core
 
 /** What a card is used for; decides its label, form fields and code screen. */
-enum class CardKind { LOYALTY, MEMBERSHIP, VOUCHER, GIFT_CARD, TICKET, BOARDING_PASS, OTHER }
+enum class CardKind { LOYALTY, PARCEL_RETURN, MEMBERSHIP, VOUCHER, GIFT_CARD, TICKET, BOARDING_PASS, OTHER }
 
 /**
  * Barcode symbologies the app can read and draw. A [linear] code is one row

@@ -17,12 +17,16 @@ import androidx.compose.runtime.remember
 class ImportPickers(
     private val screenshots: ManagedActivityResultLauncher<PickVisualMediaRequest, List<Uri>>,
     private val files: ManagedActivityResultLauncher<Array<String>, Uri?>,
+    private val returns: ManagedActivityResultLauncher<Array<String>, Uri?>,
 ) {
     /** Opens the photo picker for one or more screenshots. */
     fun pickScreenshots() = screenshots.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
     /** Opens the file picker for a .pkpass, a PDF or an image. */
     fun pickFile() = files.launch(IMPORT_TYPES)
+
+    /** Opens the file picker for a screenshot or PDF containing the shop's drop-off code. */
+    fun pickReturn() = returns.launch(arrayOf("image/*", "application/pdf"))
 }
 
 /** Pickers whose results go to [vm]'s imports. */
@@ -34,5 +38,8 @@ fun rememberImportPickers(vm: WalletViewModel): ImportPickers {
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importFile(uri, fromShare = false)
     }
-    return remember(screenshots, files) { ImportPickers(screenshots, files) }
+    val returns = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importFile(uri, fromShare = false, forReturn = true)
+    }
+    return remember(screenshots, files, returns) { ImportPickers(screenshots, files, returns) }
 }

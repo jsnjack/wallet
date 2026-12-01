@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -62,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.jsnjack.wallet.R
 import io.github.jsnjack.wallet.core.Bcbp
+import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.platform.ReadCode
 import java.time.LocalDate
 
@@ -75,6 +77,7 @@ fun WalletRoot(vm: WalletViewModel) {
     val stack by vm.stack.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val choices by vm.choices.collectAsStateWithLifecycle()
+    val duplicateReturn by vm.duplicateReturn.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -105,11 +108,14 @@ fun WalletRoot(vm: WalletViewModel) {
                 }
                 is UiEvent.MarkedUsed -> {
                     val result = snackbar.showSnackbar(
-                        resources.getString(R.string.message_marked_used, event.card.name),
+                        resources.getString(
+                            if (event.card.kind == CardKind.PARCEL_RETURN) R.string.message_return_dropped_off else R.string.message_marked_used,
+                            event.card.name,
+                        ),
                         actionLabel = resources.getString(R.string.action_undo),
                         duration = SnackbarDuration.Long,
                     )
-                    if (result == SnackbarResult.ActionPerformed) vm.restore(event.card.id)
+                    if (result == SnackbarResult.ActionPerformed) vm.restore(event.card.id, event.card.usedAt)
                 }
                 is UiEvent.Message -> snackbar.showSnackbar(resources.getString(event.text))
                 is UiEvent.Counted -> snackbar.showSnackbar(resources.getQuantityString(event.text, event.count, event.count))
@@ -144,7 +150,15 @@ fun WalletRoot(vm: WalletViewModel) {
             }
         }
 
-        choices?.let { codes -> CodeChooser(codes, onPick = vm::onChosen, onAddAll = vm::addAllChoices, onDismiss = vm::dismissChoices) }
+        choices?.let { choice -> CodeChooser(choice, vm, onDismiss = vm::dismissChoices) }
+        duplicateReturn?.let { card ->
+            WalletSheet(vm::dismissDuplicateReturn) {
+                Text(stringResource(R.string.return_already_saved), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.return_already_saved_body, card.name), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                BottomButtons(stringResource(R.string.action_cancel), vm::dismissDuplicateReturn, stringResource(R.string.action_open_return), vm::openDuplicateReturn)
+            }
+        }
     }
 }
 
@@ -157,26 +171,36 @@ private val SHEET_SCREENS = setOf(Screen.Settings, Screen.Archive)
  * one form each, filled from its own page.
  */
 @Composable
-private fun CodeChooser(codes: List<ReadCode>, onPick: (ReadCode) -> Unit, onAddAll: () -> Unit, onDismiss: () -> Unit) {
+private fun CodeChooser(choice: ImportChoices, vm: WalletViewModel, onDismiss: () -> Unit) {
+    val codes = choice.codes
     val today = LocalDate.now()
-    val tickets = codes.size > 1 && codes.map { it.page }.distinct().size == codes.size
+    val tickets = !choice.forReturn && codes.size > 1 && codes.map { it.page }.distinct().size == codes.size
     WalletSheet(onDismiss) {
         Text(
-            if (tickets) pluralStringResource(R.plurals.choose_tickets_title, codes.size, codes.size) else stringResource(R.string.choose_code_title),
+            when {
+                choice.forReturn -> stringResource(R.string.choose_return_title)
+                tickets -> pluralStringResource(R.plurals.choose_tickets_title, codes.size, codes.size)
+                else -> stringResource(R.string.choose_code_title)
+            },
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
         )
+        WalletChip(
+            stringResource(R.string.kind_parcel_return),
+            selected = choice.forReturn,
+            onClick = { vm.chooseForReturn(!choice.forReturn) },
+        )
         if (tickets) {
-            Button(onClick = onAddAll, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Button(onClick = vm::addAllChoices, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(if (codes.size == 2) stringResource(R.string.choose_add_both) else stringResource(R.string.choose_add_all, codes.size))
             }
         }
         Column(Modifier.verticalScroll(rememberScrollState())) {
             codes.forEachIndexed { index, code ->
-                val leg = Bcbp.parse(code.text, today)?.legs?.firstOrNull()
+                val leg = if (choice.forReturn) null else Bcbp.parse(code.text, today)?.legs?.firstOrNull()
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onPick(code) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { vm.onChosen(code) }.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CodeThumbnail(code)
@@ -184,6 +208,8 @@ private fun CodeChooser(codes: List<ReadCode>, onPick: (ReadCode) -> Unit, onAdd
                     Column(Modifier.weight(1f)) {
                         Text(
                             when {
+                                choice.forReturn && choice.file.pages.size > 1 -> stringResource(R.string.choose_return_page, index + 1, code.page + 1)
+                                choice.forReturn -> stringResource(R.string.choose_return_row, index + 1)
                                 leg != null -> "${leg.flight.code} · ${leg.flight.from} → ${leg.flight.to} · ${leg.flight.passenger}"
                                 tickets -> stringResource(R.string.choose_ticket_row, index + 1, code.page + 1)
                                 else -> code.text

@@ -31,9 +31,10 @@ sealed interface FileReadResult {
      * Every drawable code found, in page order, one per text (a ticket's QR
      * code and barcode often hold the same text). [pages] holds each PDF
      * page's printed text, on Android 15 and newer, for filling in the form;
-     * it is empty for images.
+     * it is empty for images. [originalCodes] retains distinct formats for
+     * the drop-off chooser, where the format in the instructions matters.
      */
-    data class Found(val codes: List<ReadCode>, val pages: List<String?> = emptyList()) : FileReadResult
+    data class Found(val codes: List<ReadCode>, val pages: List<String?>, val originalCodes: List<ReadCode>) : FileReadResult
 
     /** Codes were found, but only in formats the app cannot draw. */
     data object Unsupported : FileReadResult
@@ -141,7 +142,7 @@ class CodeReader(liveCamera: Boolean) {
         val formats = codes.groupBy({ it.text }, { it.format })
         val kept = CodeChoice.onePerText(codes, { it.text }, { it.format })
             .map { it.copy(altFormat = CodeChoice.alternative(it.format, formats.getValue(it.text))) }
-        return FileReadResult.Found(kept, pages)
+        return FileReadResult.Found(kept, pages, codes.distinctBy { it.text to it.format })
     }
 
     private fun decode(context: Context, uri: Uri): Bitmap {

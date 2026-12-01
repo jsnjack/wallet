@@ -12,6 +12,7 @@ import io.github.jsnjack.wallet.WalletApplication
 import io.github.jsnjack.wallet.core.Agenda
 import io.github.jsnjack.wallet.core.Card
 import io.github.jsnjack.wallet.core.CardGroups
+import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
@@ -56,13 +57,15 @@ class Surfaces(
         }
         val cards = store.cards.value
         val shown = tiles(cards, agenda, now)
-        val today = agenda.today(shown, now).firstOrNull()
+        val regularCards = shown.filterNot { it.kind == CardKind.PARCEL_RETURN }
+        val today = agenda.today(regularCards, now).firstOrNull()
         val live = today?.card?.let(FlightRef::of)?.let { flights.checks.value[it.id]?.flight }
         val departure = today?.takeIf { it.reason == UpNextReason.FLIGHT }?.card?.event
             ?.let { event -> live?.departureAt(zone) ?: event.time?.let { event.date.atTime(it).atZone(zone).toInstant() } }
         val progress = FlightProgress.of(departure, live?.arrivalAt(zone), live?.state, instant)
-        Notifier.update(context, today, live, progress, agenda.remindersDue(cards, now), settings)
-        Widgets.update(context, agenda.upNext(shown, now).firstOrNull(), CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value))
+        val pendingReturns = shown.filter { it.kind == CardKind.PARCEL_RETURN && it.expires != null }
+        Notifier.update(context, today, live, progress, agenda.remindersDue(cards, now), pendingReturns, settings)
+        Widgets.update(context, agenda.upNext(regularCards, now).firstOrNull(), CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value))
         afterRefresh()
         // Last: when AgendaWorker runs this, replacing its own work cancels it.
         // Measured between instants, so a daylight saving change in between does not move the run by an hour.
@@ -77,7 +80,8 @@ class Surfaces(
         val now = LocalDateTime.now(zone)
         val agenda = agenda(zone)
         val shown = tiles(store.cards.value, agenda, now)
-        return agenda.upNext(shown, now).firstOrNull()?.card ?: CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value).firstOrNull()
+        return agenda.upNext(shown, now).firstOrNull { it.card.kind != CardKind.PARCEL_RETURN }?.card
+            ?: CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value).firstOrNull()
     }
 
     // The agenda with the latest flight lookups, so a late flight stays until it has landed.

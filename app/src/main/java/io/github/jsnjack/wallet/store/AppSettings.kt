@@ -40,6 +40,11 @@ class AppSettings(context: Context) {
         get() = prefs.getStringSet(KEY_POSTED_REMINDERS, emptySet()).orEmpty()
         set(value) = prefs.edit { putStringSet(KEY_POSTED_REMINDERS, value) }
 
+    /** Keys ("card id@deadline") of return reminders posted for still-pending drop-offs. */
+    var postedReturnReminders: Set<String>
+        get() = prefs.getStringSet(KEY_POSTED_RETURN_REMINDERS, emptySet()).orEmpty()
+        set(value) = prefs.edit { putStringSet(KEY_POSTED_RETURN_REMINDERS, value) }
+
     private val _order = MutableStateFlow(
         prefs.getString(KEY_ORDER, null)?.let { name -> CardOrder.entries.firstOrNull { it.name == name } } ?: CardOrder.NAME,
     )
@@ -91,6 +96,7 @@ class AppSettings(context: Context) {
         const val KEY_ORDER = "card_order"
         const val KEY_NOTIFICATIONS = "notifications"
         const val KEY_POSTED_REMINDERS = "posted_reminders"
+        const val KEY_POSTED_RETURN_REMINDERS = "posted_return_reminders"
         const val KEY_LIVE_FLIGHTS = "live_flights"
         const val KEY_FAVOURITE_ORDER = "favourite_order"
         const val KEY_OLD_FLIGHT_KEY = "flight_api_key"

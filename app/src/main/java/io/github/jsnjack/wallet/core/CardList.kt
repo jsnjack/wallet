@@ -30,13 +30,14 @@ object CardList {
     )
 
     /**
-     * True when [query] appears in the card's name or note, or when a query of
+     * True when [query] appears in the card's name, note or parcel carrier, or when a query of
      * digits appears in the card number, whatever spaces either one has.
      */
     fun matches(card: Card, query: String): Boolean {
         val q = query.trim()
         if (q.isEmpty()) return true
         if (card.name.contains(q, ignoreCase = true) || card.note.contains(q, ignoreCase = true)) return true
+        if (card.kind == CardKind.PARCEL_RETURN && ParcelReturns.carrier(card.details)?.contains(q, ignoreCase = true) == true) return true
         val compact = q.filterNot(Char::isWhitespace)
         return compact.length >= MIN_SEARCH_DIGITS && compact.all(Char::isDigit) &&
             card.code.filterNot(Char::isWhitespace).contains(compact)
@@ -59,10 +60,12 @@ object CardList {
 
     /**
      * Cards for surfaces outside the app (shortcuts, widget, tile): favourites
-     * in their [arranged] order first, then the most used other cards, so they are never empty.
+     * in their [arranged] order first, then the most used other cards. Parcel returns stay inside Wallet.
      */
-    fun quickAccess(cards: List<Card>, usage: Map<String, Usage>, limit: Int, arranged: List<String> = emptyList()): List<Card> =
-        (favourites(cards, arranged) + mostUsed(cards.filterNot { it.pinned }, usage, limit)).take(limit)
+    fun quickAccess(cards: List<Card>, usage: Map<String, Usage>, limit: Int, arranged: List<String> = emptyList()): List<Card> {
+        val eligible = cards.filterNot { it.kind == CardKind.PARCEL_RETURN }
+        return (favourites(eligible, arranged) + mostUsed(eligible.filterNot { it.pinned }, usage, limit)).take(limit)
+    }
 
     /** The [limit] most used cards; cards never opened are left out. */
     fun mostUsed(cards: List<Card>, usage: Map<String, Usage>, limit: Int = 3): List<Card> =

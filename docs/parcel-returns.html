@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Printerless parcel returns in Wallet</title>
+  <link rel="stylesheet" href="bunk-present://assets/bunk-doc.css">
+  <script src="bunk-present://assets/bunk-doc.js" defer></script>
+  <style>
+    .example-card {
+      max-inline-size: 24rem;
+      margin-block: 0.9rem;
+      padding: 1rem;
+      background: var(--bunk-code-bg);
+      border: 1px solid var(--bunk-border);
+      border-radius: 0.9rem;
+    }
+    .example-card p { margin: 0.2rem 0; }
+    .example-card .meta { color: var(--bunk-muted); }
+    .code-placeholder {
+      display: grid;
+      min-block-size: 6rem;
+      margin-block: 0.7rem;
+      place-items: center;
+      color: var(--bunk-muted);
+      background: var(--bunk-bg);
+      border: 1px dashed var(--bunk-border);
+      border-radius: 0.65rem;
+    }
+    td, th { vertical-align: top; }
+  </style>
+</head>
+<body>
+<article id="bunk-doc">
+  <h1 id="parcel-returns">Printerless parcel returns in Wallet</h1>
+  <p>Save the code the shop issued as a <strong>Parcel return</strong> card. Share a screenshot or PDF to Wallet, give the parcel a recognisable name, then open its code offline at the drop-off point. Tap <strong>Mark dropped off</strong> after the carrier accepts it. Actual counter and locker scans still need a device test.</p>
+
+  <nav class="bunk-toc" aria-label="On this page"></nav>
+
+  <h2 id="workflow">From the email to the drop-off point</h2>
+  <div class="bunk-steps">
+    <section data-title="Save">
+      <p>Open the QR code in the retailer’s email or app. Share the downloaded image or PDF to Wallet, or share a screenshot that shows the complete code. Choose <strong>Parcel return</strong> in the save form or code chooser. You can also use <strong>More → Add parcel return</strong> to pick the file. If several codes appear, match the previews with the shop’s instructions. Wallet’s camera can also read the code from another screen.</p>
+      <p>Use a name like <strong>Zalando · Running shoes</strong> or <strong>Amazon · Headphones</strong>. Add the carrier and a <strong>Drop off by</strong> date when the instructions give them. A short note can hold the package number, packing instructions or a receipt reference. The code and a name are enough to save.</p>
+    </section>
+    <section data-title="Show">
+      <p>Open the card from the grid or search for the retailer, item or carrier. Returns due today or tomorrow also appear in <strong>Up next</strong> inside Wallet. The code opens on the existing white panel with the familiar <strong>Full brightness</strong> and <strong>Larger code</strong> controls.</p>
+      <div class="example-card" aria-label="Example return card">
+        <p><strong>Zalando · Running shoes</strong></p>
+        <p class="meta">DHL eCommerce · Drop off by Friday</p>
+        <div class="code-placeholder">QR code preview</div>
+        <p>Mark dropped off</p>
+      </div>
+      <p>A staffed point scans the code for you. At a compatible locker, scan it yourself and finish the locker’s instructions. A failed scan leaves the card ready to use. The original email or app is the fallback if the scanner rejects Wallet’s display.</p>
+    </section>
+    <section data-title="Finish">
+      <p>After the handoff or the locker’s confirmation, tap <strong>Mark dropped off</strong>. Wallet records the time, archives the card and offers <strong>Undo</strong>. The <strong>Returns</strong> filter in Archive makes it easy to find later. <strong>Restore</strong> clears an accidental drop-off mark, and the deadline still applies.</p>
+      <p>Keep the carrier’s receipt or confirmation email for a refund dispute. A Wallet timestamp records your own action. The existing archive retention setting also applies to return cards.</p>
+    </section>
+  </div>
+
+  <h2 id="carrier-rules">What the carrier instructions change</h2>
+  <ul>
+    <li>DHL eCommerce Netherlands documents printerless returns at staffed ServicePoints and compatible DHL lockers when the shop supplies a digital QR. Use the instructions for that parcel to choose the location and prepare the package. <a href="https://www.dhlecommerce.nl/en/consument/ship-without-printing-a-label">DHL printerless returns</a></li>
+    <li>Zalando Netherlands shows the carrier when you set up the return and describes separate time limits for returning an item and using the issued code. Its FAQ also lists different options for DHL and PostNL returns. <a href="https://www.zalando.nl/faq/Returns-and-Refunds/how-can-i-return-my-order.html?_rfl=en">Zalando return instructions</a></li>
+    <li>PostNL supports digital return barcodes at staffed points. Its locker workflow can also require the personal PostNL-ID in the PostNL app. Wallet would store the parcel’s return code, and you would still use the carrier app when the locker asks for ID. <a href="https://www.postnl.nl/klantenservice/zelf-iets-retour-sturen/digitale-barcode/">PostNL digital returns</a></li>
+    <li>For the Amazon returns you described, save the code issued for that order and follow its method and packing instructions. I couldn’t verify the exact Amazon.nl drop-off options from a public Amazon help page. A current Amazon example belongs in the scanner test.</li>
+  </ul>
+
+  <h2 id="rules">How Wallet should handle the edge cases</h2>
+  <table>
+    <thead><tr><th scope="col">Situation</th><th scope="col">Wallet behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Several packages or barcodes</td><td>Keep one card per instructed drop-off code and let the name identify the parcel. Two Amazon parcels can sit side by side even when their deadlines match. The chooser lets you select the code shown in the instructions, since a PDF can also carry a tracking barcode or another package’s code.</td></tr>
+      <tr><td>Same code imported twice</td><td>Offer to open the existing return when its exact decoded contents and barcode format match, including returns in Archive. A newly issued code stays distinct, even if the shop, parcel name and date match. If the shop cancels or replaces a code, delete the old card or edit it with the replacement and its deadline.</td></tr>
+      <tr><td>Missing or conflicting deadlines</td><td>Leave the date blank when the instructions give you no concrete deadline. Use the earlier date if the shop gives both a last day to send the parcel and a code expiry. A date shown without a time includes that whole day. Wallet uses the date you enter and leaves the carrier’s actual validity check to the scanner.</td></tr>
+      <tr><td>Due soon, dropped off or past due</td><td>Use the shared expiry rules for <strong>Coming up</strong> and the day-before reminder when notifications are enabled. Keep reminder text generic on the lock screen and clear it when a card is dropped off or its deadline changes. After the deadline, move the card to Archive with <strong>Deadline passed</strong>. Keep it viewable there so you can review or correct the date.</td></tr>
+      <tr><td>Unclear or unreadable source</td><td>Retry with a clear crop that includes the whole code and its white border. For a link shared from a browser or a printed label with no printerless code, use the original retailer instructions to get the digital code. Keep the original message handy for packing details, replacement codes and receipt lookup.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="scope">Scope of the feature</h2>
+  <table>
+    <thead><tr><th scope="col">Approach</th><th scope="col">Trade-off</th></tr></thead>
+    <tbody>
+      <tr><td>Use a Voucher card today</td><td>Import the QR, name the parcel, enter the deadline and use <strong>Mark as used</strong>. This works as a trial. The carrier goes in the name or note, and the screen uses voucher wording.</td></tr>
+      <tr><td><strong>Add a Parcel return card</strong></td><td>Reuse the import, code screen, reminders and Archive. Add a carrier field, search by carrier and a drop-off action. This gives repeat returns a clear workflow with a small change to the existing app.</td></tr>
+      <tr><td>Track the shipment and refund</td><td>Receipt photos, delivery updates and refund status would help after handoff. They add storage or merchant-specific integration, so they can be evaluated once the drop-off flow works in practice.</td></tr>
+    </tbody>
+  </table>
+  <p>Wallet stores the carrier in the card’s saved details and reuses its deadline and completion time, so the existing backup and encrypted export include the return. Older Wallet builds read the new kind as <strong>Other</strong>. Reminders identify the deadline without exposing the merchant or code, and automatic shortcuts, widgets and Quick Settings skip return cards. Import and display work offline with downloaded files.</p>
+
+  <h2 id="verification">What to verify before release</h2>
+  <ol>
+    <li>Import a real Amazon and a real Zalando return through the Android share sheet, including a screenshot and a PDF if available. Compare the decoded contents and format of Wallet’s rendered code with each source. Return cards preserve leading and trailing whitespace because it can be part of the issued code.</li>
+    <li>Test a file with several distinct codes, a duplicate import and two packages for the same shop. Check that the selected code and parcel name stay paired, including after closing and reopening the app.</li>
+    <li>Show the code in airplane mode, verify the normal and larger sizes, and use it for an actual handoff at a staffed DHL point on the Galaxy A56. Verify a compatible locker separately before claiming it works there. Run the tests on separate parcels if both sites are used, since a successful scan can consume the code.</li>
+    <li>Verify that opening and closing a card leaves it pending. Check drop-off, Undo, Restore, expiry at the end of the given day, reminder cancellation, and a backup or export round trip with the carrier and completion date intact.</li>
+  </ol>
+</article>
+</body>
+</html>
