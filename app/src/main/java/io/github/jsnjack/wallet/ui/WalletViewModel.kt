@@ -32,6 +32,7 @@ import io.github.jsnjack.wallet.core.NotAnExportException
 import io.github.jsnjack.wallet.core.ParcelReturns
 import io.github.jsnjack.wallet.core.Pkpass
 import io.github.jsnjack.wallet.core.Retention
+import io.github.jsnjack.wallet.core.ReturnReminders
 import io.github.jsnjack.wallet.core.ReturnFacts
 import io.github.jsnjack.wallet.core.ReturnText
 import io.github.jsnjack.wallet.core.TicketText
@@ -250,6 +251,10 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     /** Whether "today" notifications and reminders are on. */
     val notifications: StateFlow<Boolean> = settings.notifications
+    val mutedReturnReminders: StateFlow<Set<String>> = settings.mutedReturnReminders
+
+    private val _showDropOffSection = MutableStateFlow(false)
+    val showDropOffSection: StateFlow<Boolean> = _showDropOffSection.asStateFlow()
 
     /** Live flight results by [io.github.jsnjack.wallet.core.FlightRef.id]. */
     val flightChecks: StateFlow<Map<String, FlightCheck>> = wallet.flights.checks
@@ -287,7 +292,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 .collect { (top, all) -> withContext(Dispatchers.Default) { Shortcuts.update(app, top, all) } }
         }
         viewModelScope.launch {
-            combine(store.cards, settings.retention, settings.notifications) { _, _, _ -> }
+            combine(store.cards, settings.retention, settings.notifications, settings.mutedReturnReminders) { _, _, _, _ -> }
                 .drop(1)
                 .debounce(SURFACE_DEBOUNCE_MS)
                 .collect { wallet.surfaces.refresh() }
@@ -369,6 +374,21 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         }
     }
 
+    /** Opens the parcel section when a batch of reminders is tapped. */
+    fun openDropOffSection() {
+        viewModelScope.launch {
+            ready.first { it }
+            query.value = ""
+            resetTo(Screen.Grid)
+            val schedule = ReturnReminders(LocalDateTime.now(zone), zone)
+            _showDropOffSection.value = store.cards.value.any(schedule::isPending)
+        }
+    }
+
+    fun dropOffSectionShown() {
+        _showDropOffSection.value = false
+    }
+
     /** Opens the scanner from the launcher shortcut. */
     fun openScanFromShortcut() {
         viewModelScope.launch {
@@ -381,10 +401,11 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     private fun resetTo(screen: Screen) {
         dismissDuplicateReturn()
         clearScreenshotText()
+        _showDropOffSection.value = false
         draft.value = null
         clearQueue()
         dismissChoices()
-        _stack.value = listOf(Screen.Grid, screen)
+        _stack.value = if (screen == Screen.Grid) listOf(Screen.Grid) else listOf(Screen.Grid, screen)
     }
 
     /** Opens the scanner. */
@@ -714,7 +735,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 if (draft.value == current && _stack.value.lastOrNull() == Screen.Form) duplicateReturn.value = saved
                 return@launch
             }
-            if (saved.expires != null || saved.event != null) permission.trySend(Unit)
+            if (saved.expires != null || saved.event != null || saved.kind == CardKind.PARCEL_RETURN) permission.trySend(Unit)
             val next = queue.removeFirstOrNull()
             queued.value = queue.size
             when {
@@ -768,7 +789,12 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     /** Restores cards deleted moments ago. */
     fun undoDelete(cards: List<Card>) {
-        viewModelScope.launch { cards.forEach { store.save(it.copy(deleted = false, updatedAt = System.currentTimeMillis())) } }
+        viewModelScope.launch {
+            cards.forEach {
+                skipElapsedReturnReminder(it)
+                store.save(it.copy(deleted = false, updatedAt = System.currentTimeMillis()))
+            }
+        }
     }
 
     /** Moves a spent card or a dropped-off parcel to the archive; the snackbar offers undo. */
@@ -788,7 +814,23 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     /** Clears the completion time. An undo with [markedAt] applies only to that completion. */
     fun restore(cardId: String, markedAt: Long? = null) = changeCard(cardId) {
-        if (markedAt == null || it.usedAt == markedAt) it.copy(usedAt = null) else it
+        if (it.usedAt != null && (markedAt == null || it.usedAt == markedAt)) {
+            skipElapsedReturnReminder(it)
+            it.copy(usedAt = null)
+        } else it
+    }
+
+    private fun skipElapsedReturnReminder(card: Card) {
+        if (card.kind == CardKind.PARCEL_RETURN) {
+            val slot = ReturnReminders(LocalDateTime.now(zone), zone).elapsedSlot(card)
+            settings.recordReturnReminderSlots(mapOf(card.id to slot))
+        }
+    }
+
+    fun setReturnReminderEnabled(cardId: String, enabled: Boolean) {
+        val card = store.get(cardId) ?: return
+        val schedule = ReturnReminders(LocalDateTime.now(zone), zone)
+        if (schedule.isPending(card)) settings.setReturnReminderMuted(cardId, !enabled, schedule.elapsedSlot(card))
     }
 
     /** Keeps the favourites in the order [ids], after a drag in the rail; widgets and shortcuts follow. */

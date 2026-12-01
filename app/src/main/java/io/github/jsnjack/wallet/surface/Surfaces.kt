@@ -16,6 +16,7 @@ import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
+import io.github.jsnjack.wallet.core.ReturnReminders
 import io.github.jsnjack.wallet.core.UpNextReason
 import io.github.jsnjack.wallet.store.AppSettings
 import io.github.jsnjack.wallet.store.CardStore
@@ -63,13 +64,22 @@ class Surfaces(
         val departure = today?.takeIf { it.reason == UpNextReason.FLIGHT }?.card?.event
             ?.let { event -> live?.departureAt(zone) ?: event.time?.let { event.date.atTime(it).atZone(zone).toInstant() } }
         val progress = FlightProgress.of(departure, live?.arrivalAt(zone), live?.state, instant)
-        val pendingReturns = shown.filter { it.kind == CardKind.PARCEL_RETURN && it.expires != null }
-        Notifier.update(context, today, live, progress, agenda.remindersDue(cards, now), pendingReturns, settings)
+        val returns = cards.filter { it.kind == CardKind.PARCEL_RETURN }
+        val returnSchedule = ReturnReminders(now, zone)
+        Notifier.update(context, today, live, progress, agenda.remindersDue(cards, now), returns, returnSchedule, settings)
         Widgets.update(context, agenda.upNext(regularCards, now).firstOrNull(), CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value))
         afterRefresh()
         // Last: when AgendaWorker runs this, replacing its own work cancels it.
         // Measured between instants, so a daylight saving change in between does not move the run by an hour.
-        val next = listOfNotNull(agenda.nextChange(cards, now).atZone(zone).toInstant(), FlightProgress.nextUpdate(departure, progress, instant)).min()
+        val nextReturn = if (settings.notifications.value && Notifier.canPostReminders(context)) {
+            val muted = settings.mutedReturnReminders.value
+            returns.mapNotNull { returnSchedule.next(it, it.id in muted) }.minOrNull()?.atZone(zone)?.toInstant()
+        } else null
+        val next = listOfNotNull(
+            agenda.nextChange(cards, now).atZone(zone).toInstant(),
+            FlightProgress.nextUpdate(departure, progress, instant),
+            nextReturn,
+        ).min()
         schedule(Duration.between(instant, next))
     }
 

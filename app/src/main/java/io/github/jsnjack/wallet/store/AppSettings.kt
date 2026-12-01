@@ -40,10 +40,35 @@ class AppSettings(context: Context) {
         get() = prefs.getStringSet(KEY_POSTED_REMINDERS, emptySet()).orEmpty()
         set(value) = prefs.edit { putStringSet(KEY_POSTED_REMINDERS, value) }
 
-    /** Keys ("card id@deadline") of return reminders posted for still-pending drop-offs. */
+    /** Keys ("card id@deadline") of deadline alerts already posted. */
     var postedReturnReminders: Set<String>
         get() = prefs.getStringSet(KEY_POSTED_RETURN_REMINDERS, emptySet()).orEmpty()
         set(value) = prefs.edit { putStringSet(KEY_POSTED_RETURN_REMINDERS, value) }
+
+    private val _mutedReturnReminders = MutableStateFlow(prefs.getStringSet(KEY_MUTED_RETURN_REMINDERS, emptySet()).orEmpty())
+    val mutedReturnReminders: StateFlow<Set<String>> = _mutedReturnReminders.asStateFlow()
+
+    /** Highest reminder age handled for each card, including slots deliberately skipped. */
+    val returnReminderSlots: Map<String, Int>
+        get() = prefs.getStringSet(KEY_RETURN_REMINDER_SLOTS, emptySet()).orEmpty().mapNotNull { entry ->
+            entry.substringAfterLast('@').toIntOrNull()?.let { entry.substringBeforeLast('@') to it }
+        }.toMap()
+
+    @Synchronized
+    fun recordReturnReminderSlots(slots: Map<String, Int>) {
+        if (slots.isEmpty()) return
+        val merged = returnReminderSlots.toMutableMap()
+        slots.forEach { (id, age) -> merged[id] = maxOf(merged[id] ?: 0, age) }
+        prefs.edit { putStringSet(KEY_RETURN_REMINDER_SLOTS, merged.map { (id, age) -> "$id@$age" }.toSet()) }
+    }
+
+    @Synchronized
+    fun setReturnReminderMuted(cardId: String, muted: Boolean, elapsedSlot: Int) {
+        recordReturnReminderSlots(mapOf(cardId to elapsedSlot))
+        val ids = if (muted) _mutedReturnReminders.value + cardId else _mutedReturnReminders.value - cardId
+        prefs.edit { putStringSet(KEY_MUTED_RETURN_REMINDERS, ids) }
+        _mutedReturnReminders.value = ids
+    }
 
     private val _order = MutableStateFlow(
         prefs.getString(KEY_ORDER, null)?.let { name -> CardOrder.entries.firstOrNull { it.name == name } } ?: CardOrder.NAME,
@@ -97,6 +122,8 @@ class AppSettings(context: Context) {
         const val KEY_NOTIFICATIONS = "notifications"
         const val KEY_POSTED_REMINDERS = "posted_reminders"
         const val KEY_POSTED_RETURN_REMINDERS = "posted_return_reminders"
+        const val KEY_MUTED_RETURN_REMINDERS = "muted_return_reminders"
+        const val KEY_RETURN_REMINDER_SLOTS = "return_reminder_slots"
         const val KEY_LIVE_FLIGHTS = "live_flights"
         const val KEY_FAVOURITE_ORDER = "favourite_order"
         const val KEY_OLD_FLIGHT_KEY = "flight_api_key"

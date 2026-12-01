@@ -41,8 +41,11 @@ come first. Share a return screenshot to Wallet, or use **More → Add parcel
 return**. Wallet reads the code and looks for return details in the screenshot.
 The first text recognition attempt may download a model through Google Play
 Services. Confirm the suggested name and carrier, or enter them yourself.
-Set **Drop off by** when the shop gives you a date. After the carrier accepts the parcel, tap
-**Mark dropped off** to move it to **Archive → Returns**.
+Set **Drop off by** when the shop gives you a date. With notifications on,
+Wallet reminds you every three days and shows how old the return label is.
+Tap the reminder to open the QR, or use **Remind every 3 days** on the code
+screen to mute that parcel. After the carrier accepts it, tap **Mark dropped
+off** to stop its reminders and move it to **Archive → Returns**.
 
 Share (in that menu or at the bottom of a code) sends a picture of the code
 with the card's name. Anyone can show the picture at a till; Wallet on

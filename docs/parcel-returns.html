@@ -241,6 +241,38 @@
     .demo-notes { margin-top: 0.18rem; }
     .demo-notes .demo-options { margin-bottom: 0.8rem; }
     .demo-notes ol { padding-inline-start: 1.25rem; }
+    .reminder-screen, .reminder-notification {
+      display: flex;
+      box-sizing: border-box;
+      min-height: 28rem;
+      flex-direction: column;
+      gap: 0.85rem;
+      padding: 1rem 0.8rem 0.8rem;
+      background: var(--demo-tint);
+    }
+    .reminder-screen .demo-header strong { font-size: 1.2rem; }
+    .reminder-screen .demo-return-panel canvas { width: 145px; }
+    .reminder-screen > .demo-actions { margin-top: auto; justify-content: flex-end; }
+    .reminder-notification strong { margin-inline: 0.35rem; font-size: 1.1rem; }
+    .reminder-demo button.reminder-option {
+      display: grid;
+      width: 100%;
+      min-height: 2.85rem;
+      gap: 0.15rem;
+      padding: 0.55rem 0.7rem;
+      background: var(--bunk-bg);
+      text-align: start;
+    }
+    .reminder-option > span, .reminder-muted {
+      color: var(--bunk-muted);
+      font-size: 0.78rem;
+    }
+    .reminder-screen p { margin: 0; }
+    .reminder-screen [data-reminder-age] { display: block; margin-top: 0.15rem; }
+    .reminder-demo [data-reminder-toggle][aria-checked="true"] span { color: var(--bunk-accent); }
+    .reminder-demo button:disabled { opacity: 0.55; cursor: default; }
+    .reminder-demo .demo-notes > p:first-child { margin-top: 0; }
+    .reminder-demo .demo-notes .demo-options + .demo-actions { margin-top: -0.3rem; }
     td, th { vertical-align: top; }
   </style>
 </head>
@@ -372,9 +404,77 @@
   <ol>
     <li><strong>Put Return screenshot under ＋.</strong> Add it to the scanner’s import options so the shortcut also works for the first return. After reading the QR, open a short form with the parcel name, carrier chips and optional deadline. Put packing notes and code settings under <strong>More details</strong>.</li>
     <li><strong>Jump to All cards when the list is long.</strong> Add a small <strong>All cards ↓</strong> action beside the Parcel drop-off heading when the returns fill most of the visible grid. It scrolls to the All cards heading. Every return still has a full-sized tile in the grid.</li>
-    <li><strong>Let me plan the trip.</strong> Offer <strong>Remind me tomorrow</strong> or <strong>This weekend</strong> for an open return. A reminder opens the QR card. An entered shop deadline controls expiry, and marking the return dropped off clears its reminder.</li>
+    <li><strong>Remember pending returns.</strong> Get an alert every three days while a return is waiting to be dropped off. <a href="#dropoff-reminders">Reminder design and mockup</a></li>
     <li><strong>Make a multi-parcel handoff easier.</strong> When you have at least two returns for the same carrier, offer <strong>Next DHL return</strong> after you mark one dropped off. Put the parcel name above the QR so you can match it to the package you’re handing over.</li>
   </ol>
+
+  <h2 id="dropoff-reminders">Remind me every three days</h2>
+  <p>Starting in v0.23.0, Wallet reminds you on days 3, 6, 9 and so on while the return is still pending. The reminder says <strong>Your return label is 3 days old.</strong> Tap it to open the QR. The code screen shows the same age under the carrier.</p>
+
+  <div class="return-demo reminder-demo" id="reminder-demo">
+    <div class="demo-phone" role="group" aria-label="Interactive parcel reminder preview">
+      <div class="reminder-screen" data-reminder-card>
+        <div class="demo-header">
+          <strong>Zalando · Running shoes</strong>
+          <span>DHL</span><span data-reminder-age>Your return label was added today</span>
+        </div>
+        <div class="demo-return-panel">
+          <canvas width="232" height="232" role="img" aria-label="Sample drop-off QR code" data-reminder-code></canvas>
+          <p data-reminder-deadline hidden></p>
+        </div>
+        <button type="button" class="reminder-option" role="switch" aria-checked="true" data-reminder-toggle>
+          <strong>Remind every 3 days</strong><span>On</span>
+        </button>
+        <p class="reminder-muted" role="status" data-reminder-status></p>
+        <div class="demo-actions">
+          <button type="button" class="demo-pill" data-reminder-undo hidden>Undo</button>
+          <button type="button" class="demo-pill demo-primary" data-reminder-complete>Mark dropped off</button>
+        </div>
+      </div>
+      <div class="reminder-notification" data-reminder-notification hidden>
+        <strong data-reminder-posted></strong>
+        <button type="button" class="reminder-option" data-reminder-notification-open>
+          <strong data-reminder-notification-title>Parcel drop-off reminder</strong>
+          <span data-reminder-notification-age></span>
+          <span>Tap to show the drop-off code.</span>
+        </button>
+      </div>
+    </div>
+    <div class="demo-notes">
+      <p>The sample return was saved on Tue 1 Dec at 16:00. Advance three days to get its first alert. Open the alert, then advance another three days to see the next one.</p>
+      <p class="reminder-muted" role="status" data-reminder-clock></p>
+      <div class="demo-options" role="group" aria-label="Reminder scenario">
+        <button type="button" aria-pressed="true" data-reminder-scenario="open">No deadline</button>
+        <button type="button" aria-pressed="false" data-reminder-scenario="cutoff">Deadline on day 4</button>
+      </div>
+      <div class="demo-actions">
+        <button type="button" class="demo-primary" data-reminder-advance>Advance 3 days</button>
+        <button type="button" data-reminder-reset>Reset demo</button>
+      </div>
+    </div>
+  </div>
+
+  <h3 id="reminder-times">When reminders arrive</h3>
+  <ul>
+    <li>Use 09:00 on every third local calendar day after the return was saved. A return saved on Tuesday gets its first alert Friday morning and its next one Monday morning.</li>
+    <li>Count age from the first save in Wallet. Use <strong>Your return label was added today</strong> on the first day and <strong>Your return label is 1 day old</strong> on the next. Editing the card or sharing the same return code again keeps the original save date.</li>
+    <li>Turn the cadence on automatically when Wallet notifications are enabled. The QR screen’s <strong>Remind every 3 days</strong> switch mutes repeat alerts for that parcel. Turning it back on picks up at the next scheduled day.</li>
+  </ul>
+
+  <h3 id="reminder-deadline">How age and the deadline work together</h3>
+  <ul>
+    <li><strong>Your return label is 3 days old</strong> describes the label’s age in Wallet. <strong>Drop off by</strong> shows the shop’s cutoff when you have one. An overdue date moves the card to Archive and ends the cadence.</li>
+    <li>If a three-day reminder falls the day before the cutoff, send one <strong>Parcel drop-off due tomorrow</strong> alert that includes the saved age. A return with no deadline can use the three-day cadence.</li>
+    <li><strong>Mark dropped off</strong> or deletion ends the cadence and dismisses any visible alert for that parcel. <strong>Undo</strong> resumes at the next eligible slot while the return is pending.</li>
+  </ul>
+
+  <h3 id="reminder-delivery">From the notification to the QR</h3>
+  <p>Use a generic title and the label’s age in the alert. For one due return, tapping opens that exact card. When several are due that morning, a single alert can say <strong>3 returns to drop off. Your oldest label is 9 days old.</strong> It opens the Parcel drop-off section. The parcel’s own lock setting still applies when opening its code.</p>
+  <p>If Android delays the work, deliver a due reminder later that day while the parcel is still pending. If a day is missed, continue at the next eligible morning. With notifications off, the QR screen still shows the age and a link to notification settings when needed. <a href="https://developer.android.com/develop/ui/compose/notifications/notification-permission">Android notification permission</a></p>
+
+  <h3 id="reminder-implementation">How it fits Wallet</h3>
+  <p>Derive age and the next morning from the card’s existing <code>createdAt</code>, store per-return mute state, and add the next due morning to the agenda worker. Remember the last delivered slot by card ID so a re-run can update the same notification without alerting twice. Check that the card is pending and still before its cutoff at delivery. WorkManager may start after the chosen time because of Android’s system optimizations. <a href="https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work">Android WorkManager scheduling</a></p>
+  <p>Verify days 3, 6 and 9 on a phone, a deadline that shares a reminder day, a reimport that keeps its age, and cancellation after drop-off. Check that mute and notification permissions take effect without changing the saved age.</p>
 
   <h2 id="return-code-validity">How long is a return code valid?</h2>
   <p>Leave <strong>Drop off by</strong> optional. The published windows vary by shop and service, and they use dates such as receipt or payment. By the time you save a screenshot in Wallet, some of the window may already have passed.</p>
@@ -715,6 +815,116 @@
       if (value === '1') ink.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
     }));
     render();
+  })();
+
+  (() => {
+    const root = document.querySelector('#reminder-demo');
+    const get = (name) => root.querySelector('[data-reminder-' + name + ']');
+    const card = get('card');
+    const notification = get('notification');
+    const toggle = get('toggle');
+    const advance = get('advance');
+    const saved = new Date('2026-12-01T16:00');
+    const cutoff = new Date('2026-12-05T18:00');
+    const dateFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const format = (date) => dateFormat.format(date) + ' at ' + timeFormat.format(date);
+    const scenarios = [...root.querySelectorAll('[data-reminder-scenario]')];
+    let age = 0;
+    let now = saved;
+    let hasCutoff = false;
+    let muted = false;
+    let dropped = false;
+    let posted = null;
+
+    const example = document.querySelector('#return-demo [data-sample-code]');
+    get('code').getContext('2d').drawImage(example, 0, 0);
+
+    function labelAge() {
+      if (age === 0) return 'Your return label was added today';
+      if (age === 1) return 'Your return label is 1 day old';
+      return 'Your return label is ' + age + ' days old';
+    }
+
+    function expired() {
+      return hasCutoff && now >= cutoff;
+    }
+
+    function update() {
+      const current = !dropped && !expired();
+      const ageText = labelAge();
+      card.hidden = Boolean(posted);
+      notification.hidden = !posted;
+      toggle.hidden = !current;
+      toggle.setAttribute('aria-checked', String(!muted));
+      toggle.lastElementChild.textContent = muted ? 'Off' : 'On';
+      get('complete').hidden = !current;
+      get('undo').hidden = !dropped;
+      get('age').textContent = ageText;
+      get('deadline').hidden = !hasCutoff;
+      get('deadline').textContent = hasCutoff ? 'Drop off by ' + format(cutoff) : '';
+      get('status').textContent = expired()
+        ? 'Deadline passed. Moved to Archive.'
+        : dropped ? 'Dropped off.' : '';
+      advance.disabled = Boolean(posted);
+      get('clock').textContent = 'Demo time · ' + format(now);
+      if (posted) {
+        get('posted').textContent = format(now);
+        get('notification-title').textContent = posted;
+        get('notification-age').textContent = ageText + '.';
+      }
+    }
+
+    function reset(scenario) {
+      age = 0;
+      now = saved;
+      hasCutoff = scenario === 'cutoff';
+      muted = dropped = false;
+      posted = null;
+      for (const button of scenarios) {
+        button.setAttribute('aria-pressed', String(button.dataset.reminderScenario === scenario));
+      }
+      update();
+    }
+
+    advance.addEventListener('click', () => {
+      age += 3;
+      now = new Date(saved);
+      now.setDate(now.getDate() + age);
+      now.setHours(9, 0, 0, 0);
+      if (!dropped && !expired()) {
+        // The cutoff scenario ends on sample day 4, so day 3 also has a deadline alert.
+        if (hasCutoff && age === 3) posted = 'Parcel drop-off due tomorrow';
+        else if (!muted) posted = 'Parcel drop-off reminder';
+      }
+      update();
+      if (posted) get('notification-open').focus({ preventScroll: true });
+    });
+    get('notification-open').addEventListener('click', () => {
+      posted = null;
+      update();
+      if (!toggle.hidden) toggle.focus({ preventScroll: true });
+    });
+    toggle.addEventListener('click', () => {
+      muted = !muted;
+      update();
+    });
+    get('complete').addEventListener('click', () => {
+      dropped = true;
+      posted = null;
+      update();
+      get('undo').focus({ preventScroll: true });
+    });
+    get('undo').addEventListener('click', () => {
+      dropped = false;
+      update();
+      (toggle.hidden ? advance : toggle).focus({ preventScroll: true });
+    });
+    for (const button of scenarios) {
+      button.addEventListener('click', () => reset(button.dataset.reminderScenario));
+    }
+    get('reset').addEventListener('click', () => reset('open'));
+    reset('open');
   })();
 </script>
 </body>

@@ -193,7 +193,7 @@
     <string name="channel_today">Today</string>
     <string name="channel_today_description">The card you need today, such as a boarding pass or an event ticket.</string>
     <string name="channel_reminders">Reminders</string>
-    <string name="channel_reminders_description">A reminder the day before a voucher or card expires.</string>
+    <string name="channel_reminders_description">Parcel drop-off and card expiry reminders.</string>
     <string name="notify_departs">Departs %s. Tap to show the boarding pass.</string>
     <string name="notify_flight_today">Tap to show the boarding pass.</string>
     <string name="notify_event_at">Today at %s. Tap to show the ticket.</string>
@@ -203,8 +203,28 @@
     <string name="notify_valid_today">Valid from today.</string>
     <string name="notify_valid_from_at">Valid from %s today.</string>
     <string name="notify_reminder_title">%s expires tomorrow</string>
-    <string name="notify_return_title">Parcel return deadline</string>
-    <string name="notify_return_text">Tap to show the drop-off code.</string>
+    <string name="notify_return_title">Parcel drop-off due tomorrow</string>
+    <string name="notify_return_repeat_title">Parcel drop-off reminder</string>
+    <string name="notify_return_text">%1$s. Tap to show the drop-off code.</string>
+    <plurals name="notify_return_group_title">
+        <item quantity="one">%d return to drop off</item>
+        <item quantity="other">%d returns to drop off</item>
+    </plurals>
+    <string name="notify_return_group_today">Your oldest label was added today.</string>
+    <string name="notify_return_group_due_tomorrow">%1$d due tomorrow. %2$s</string>
+    <plurals name="notify_return_group_age">
+        <item quantity="one">Your oldest label is %d day old.</item>
+        <item quantity="other">Your oldest label is %d days old.</item>
+    </plurals>
+    <string name="return_label_age_today">Your return label was added today</string>
+    <plurals name="return_label_age">
+        <item quantity="one">Your return label is %d day old</item>
+        <item quantity="other">Your return label is %d days old</item>
+    </plurals>
+    <string name="return_remind_every_three_days">Remind every 3 days</string>
+    <string name="return_notifications_off">Notifications off</string>
+    <string name="return_enable_notifications">Turn on Wallet notifications</string>
+    <string name="return_open_notification_settings">Open notification settings</string>
     <string name="notify_reminder_text">Tap to show the card.</string>
     <string name="channel_flights">Flight changes</string>
     <string name="channel_flights_description">Gate changes, new departure times and cancellations for your boarding passes.</string>

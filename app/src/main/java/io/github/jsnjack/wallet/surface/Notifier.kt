@@ -18,6 +18,7 @@ import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.FlightState
 import io.github.jsnjack.wallet.core.LiveFlight
+import io.github.jsnjack.wallet.core.ReturnReminders
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.UpNextReason
 import io.github.jsnjack.wallet.flight.FlightText
@@ -35,13 +36,19 @@ import java.time.format.FormatStyle
  */
 object Notifier {
     private const val CHANNEL_TODAY = "today"
-    private const val CHANNEL_REMINDERS = "reminders"
+    internal const val CHANNEL_REMINDERS = "reminders"
     private const val CHANNEL_FLIGHTS = "flights"
     private const val TODAY_ID = 1
     private const val REMINDER_ID_BASE = 1000
     private const val REMINDER_ID_RANGE = 100_000
     private const val FLIGHT_ID_BASE = 200_000
-    private const val RETURN_REMINDER_ID = 300_000
+
+    /** Checks Android's app permission and whether the reminder channel is blocked. */
+    fun canPostReminders(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        return manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(CHANNEL_REMINDERS)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
 
     /**
      * Shows [today] (or removes the notification), with [live] information
@@ -54,13 +61,14 @@ object Notifier {
         live: LiveFlight?,
         progress: Int?,
         reminders: List<Card>,
-        pendingReturns: List<Card>,
+        returns: List<Card>,
+        returnSchedule: ReturnReminders,
         settings: AppSettings,
     ) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!settings.notifications.value || !manager.areNotificationsEnabled()) {
             manager.cancel(TODAY_ID)
-            updateReturnReminders(context, manager, emptyList(), emptyList(), settings)
+            ReturnNotifications.update(context, manager, returns, returnSchedule, settings, enabled = false)
             return
         }
         createChannels(context, manager)
@@ -72,36 +80,8 @@ object Notifier {
             manager.notify(REMINDER_ID_BASE + Math.floorMod(card.id.hashCode(), REMINDER_ID_RANGE), reminder(context, card))
         }
         settings.postedReminders = due.keys
-        updateReturnReminders(context, manager, pendingReturns, reminders.filter { it.kind == CardKind.PARCEL_RETURN }, settings)
+        ReturnNotifications.update(context, manager, returns, returnSchedule, settings, enabled = canPostReminders(context))
     }
-
-    private fun updateReturnReminders(
-        context: Context,
-        manager: NotificationManager,
-        pending: List<Card>,
-        due: List<Card>,
-        settings: AppSettings,
-    ) {
-        val posted = settings.postedReturnReminders
-        val pendingKeys = pending.map(::returnReminderKey).toSet()
-        val stillPending = posted.intersect(pendingKeys)
-        (posted - stillPending).forEach { key -> manager.cancel(key.substringBeforeLast('@'), RETURN_REMINDER_ID) }
-        val toPost = due.associateBy(::returnReminderKey).filterKeys { it in pendingKeys && it !in stillPending }
-        toPost.values.forEach { card ->
-            val reminder = Notification.Builder(context, CHANNEL_REMINDERS)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.notify_return_title))
-                .setContentText(context.getString(R.string.notify_return_text))
-                .setContentIntent(openCard(context, card.id))
-                .setAutoCancel(true)
-                .setCategory(Notification.CATEGORY_REMINDER)
-                .build()
-            manager.notify(card.id, RETURN_REMINDER_ID, reminder)
-        }
-        settings.postedReturnReminders = stillPending + toPost.keys
-    }
-
-    private fun returnReminderKey(card: Card): String = "${card.id}@${card.expires}"
 
     private fun createChannels(context: Context, manager: NotificationManager) {
         manager.createNotificationChannels(
@@ -230,7 +210,7 @@ object Notifier {
             .setCategory(Notification.CATEGORY_REMINDER)
             .build()
 
-    private fun openCard(context: Context, cardId: String): PendingIntent {
+    internal fun openCard(context: Context, cardId: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
             .setAction(Shortcuts.ACTION_SHOW_CARD)
             .setIdentifier(cardId)

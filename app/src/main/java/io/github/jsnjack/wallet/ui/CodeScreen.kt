@@ -1,5 +1,6 @@
 package io.github.jsnjack.wallet.ui
 
+import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -74,10 +75,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import io.github.jsnjack.wallet.LOG_TAG
 import io.github.jsnjack.wallet.core.CardPlace
@@ -96,14 +100,18 @@ import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.ParcelReturns
 import io.github.jsnjack.wallet.core.LiveFlight
 import io.github.jsnjack.wallet.core.Money
+import io.github.jsnjack.wallet.core.ReturnReminders
 import io.github.jsnjack.wallet.flight.FlightText
 import io.github.jsnjack.wallet.platform.AirportTable
 import io.github.jsnjack.wallet.platform.Biometrics
+import io.github.jsnjack.wallet.surface.Notifier
+import io.github.jsnjack.wallet.surface.returnLabelAge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -126,6 +134,9 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
     val usage = remember(startId) { vm.usage.value }
     val archived by vm.archived.collectAsStateWithLifecycle()
     val flightChecks by vm.flightChecks.collectAsStateWithLifecycle()
+    val now by vm.now.collectAsStateWithLifecycle()
+    val mutedReturns by vm.mutedReturnReminders.collectAsStateWithLifecycle()
+    val notifications by vm.notifications.collectAsStateWithLifecycle()
     // Order is fixed when the screen opens, so counting a use never moves the page.
     val order = remember(startId) { vm.pagesFor(startId) }
     val startPage = order.indexOf(startId)
@@ -141,6 +152,12 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
     var unlocked by remember { mutableStateOf(emptySet<String>()) }
     val activity = LocalActivity.current
     val context = LocalContext.current
+    var systemReminders by remember { mutableStateOf(Notifier.canPostReminders(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { systemReminders = Notifier.canPostReminders(context) }
+    val returnSchedule = remember(now) {
+        val zone = ZoneId.systemDefault()
+        ReturnReminders(LocalDateTime.now(zone), zone)
+    }
     val unlockTitle = stringResource(R.string.unlock_prompt_title)
     val airports by produceState<Airports?>(null) { value = withContext(Dispatchers.IO) { AirportTable.get(context) } }
     val archivedIds = archived.map { it.first.id }.toSet()
@@ -161,12 +178,24 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
             Box(Modifier.fillMaxSize().background(Color.Black))
             return@HorizontalPager
         }
+        val parcelReminder = if (card.kind == CardKind.PARCEL_RETURN) ParcelReminderUi(
+            age = returnLabelAge(context, returnSchedule.ageDays(card)),
+            enabled = card.id !in mutedReturns,
+            onChange = { vm.setReturnReminderEnabled(card.id, it) },
+            settingsAction = when {
+                !notifications -> { { vm.setNotifications(true) } }
+                !systemReminders -> { { openReminderSettings(context) } }
+                else -> null
+            },
+            settingsLabel = if (notifications) R.string.return_open_notification_settings else R.string.return_enable_notifications,
+        ) else null
         CodePage(
             card = card,
             used = usageText(usage[card.id]),
             page = page,
             pages = order.size,
             archived = card.id in archivedIds,
+            parcelReminder = parcelReminder,
             airports = airports,
             live = FlightRef.of(card)?.let { flightChecks[it.id] },
             showCode = !card.locked || card.id in unlocked,
@@ -193,6 +222,14 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
     }
 }
 
+private data class ParcelReminderUi(
+    val age: String,
+    val enabled: Boolean,
+    val onChange: (Boolean) -> Unit,
+    val settingsAction: (() -> Unit)?,
+    val settingsLabel: Int,
+)
+
 /**
  * One card's code. Built for one hand: swipe down anywhere to close, and
  * every action sits in the bar at the bottom of the screen.
@@ -204,6 +241,7 @@ private fun CodePage(
     page: Int,
     pages: Int,
     archived: Boolean,
+    parcelReminder: ParcelReminderUi?,
     airports: Airports?,
     live: FlightCheck?,
     showCode: Boolean,
@@ -286,7 +324,7 @@ private fun CodePage(
             if (flight != null) {
                 FlightHeader(card, flight, airports, live, content)
             } else {
-                CardHeader(card, used.takeUnless { parcelReturn }, content)
+                CardHeader(card, used.takeUnless { parcelReturn }, content, parcelReminder?.age)
             }
             DetailGrid(pageDetails(card, live?.flight), content, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
 
@@ -358,6 +396,23 @@ private fun CodePage(
                     }
                 }
             }
+            if (parcelReminder != null && !archived) {
+                Group(Modifier.padding(start = 8.dp, top = 10.dp, end = 8.dp)) {
+                    SwitchRow(
+                        title = stringResource(R.string.return_remind_every_three_days),
+                        checked = parcelReminder.enabled,
+                        onCheckedChange = parcelReminder.onChange,
+                    )
+                    if (parcelReminder.enabled && parcelReminder.settingsAction != null) {
+                        GroupDivider()
+                        GroupRow(
+                            title = stringResource(R.string.return_notifications_off),
+                            subtitle = stringResource(parcelReminder.settingsLabel),
+                            onClick = parcelReminder.settingsAction,
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(14.dp))
             if (pages > 1) PageDots(page, pages, content)
         }
@@ -425,7 +480,7 @@ private fun BarButton(text: String, filled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CardHeader(card: Card, used: String?, content: Color) {
+private fun CardHeader(card: Card, used: String?, content: Color, labelAge: String?) {
     Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.22f)),
@@ -442,6 +497,7 @@ private fun CardHeader(card: Card, used: String?, content: Color) {
                 card.event?.let { dayTimeText(it) } ?: stringResource(kindLabel(card.kind))
             }
             Text(listOfNotNull(subtitle, used).joinToString(" · "), color = content.copy(alpha = 0.8f), fontSize = 13.sp)
+            if (labelAge != null) Text(labelAge, color = content.copy(alpha = 0.8f), fontSize = 13.sp)
             CardPlace.label(card)?.let { PlaceLabel(it, content) }
         }
         card.balanceCents?.let {
@@ -451,6 +507,15 @@ private fun CardHeader(card: Card, used: String?, content: Color) {
             }
         }
     }
+}
+
+private fun openReminderSettings(context: Context) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val channelBlocked = manager?.areNotificationsEnabled() == true
+    val action = if (channelBlocked) Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS else Settings.ACTION_APP_NOTIFICATION_SETTINGS
+    val intent = Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    if (channelBlocked) intent.putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CHANNEL_REMINDERS)
+    context.startActivity(intent)
 }
 
 /** Where the event is; the Map button in the bottom bar opens it, so nothing to tap sits at the top. */

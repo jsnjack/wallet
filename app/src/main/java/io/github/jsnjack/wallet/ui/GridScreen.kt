@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -130,6 +131,7 @@ fun GridScreen(vm: WalletViewModel) {
     val flightChecks by vm.flightChecks.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val order by vm.order.collectAsStateWithLifecycle()
+    val showDropOffSection by vm.showDropOffSection.collectAsStateWithLifecycle()
     var menuFor by remember { mutableStateOf<Card?>(null) }
     var confirmDelete by remember { mutableStateOf<Card?>(null) }
     var more by remember { mutableStateOf(false) }
@@ -157,6 +159,13 @@ fun GridScreen(vm: WalletViewModel) {
                 else -> CompositionLocalProvider(LocalLayoutDirection provides if (mostUsed) LayoutDirection.Rtl else ltr) {
                     // Enter the grid at its new starting edge when the first or last pending return changes the layout.
                     val gridState = key(hasDropOffs) { rememberLazyGridState() }
+                    val dated = if (query.isBlank()) comingUp else emptyList()
+                    LaunchedEffect(showDropOffSection, shownDropOffs.isNotEmpty(), dated.size, gridState) {
+                        if (showDropOffSection && shownDropOffs.isNotEmpty()) {
+                            gridState.scrollToItem(if (dated.isEmpty()) 0 else dated.size + 1)
+                            vm.dropOffSectionShown()
+                        }
+                    }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         state = gridState,
@@ -166,7 +175,6 @@ fun GridScreen(vm: WalletViewModel) {
                         verticalArrangement = Arrangement.spacedBy(TILE_GAP, if (hasDropOffs) Alignment.Top else Alignment.Bottom),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        val dated = if (query.isBlank()) comingUp else emptyList()
                         val sections = listOf(
                             GridSection("coming-up", R.string.grid_coming_up, dated),
                             GridSection("parcel-drop-off", R.string.grid_parcel_drop_off, shownDropOffs),
