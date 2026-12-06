@@ -61,11 +61,13 @@ logs:
 airports:
 	./scripts/airports.sh app/src/main/assets/airports.tsv
 
+# --fail keeps an HTTP error page from replacing a convention file.
+STANDARDS_URL := https://raw.githubusercontent.com/jsnjack/standards/master
+STANDARDS     := AGENTS.universal.md AGENTS.android.md
 standards:
-	curl -fsSL https://raw.githubusercontent.com/jsnjack/standards/master/AGENTS.universal.md \
-	    -o AGENTS.universal.md
-	curl -fsSL https://raw.githubusercontent.com/jsnjack/standards/master/AGENTS.android.md \
-	    -o AGENTS.android.md
+	@for f in $(STANDARDS); do \
+	  curl -fsSL "$(STANDARDS_URL)/$$f" -o "$$f.tmp" && mv "$$f.tmp" "$$f" || { rm -f "$$f.tmp"; exit 1; }; \
+	done
 
 release-preflight:
 	@test -z "$$(git status --porcelain)" || { echo "Commit your changes and push master before make release."; exit 1; }
