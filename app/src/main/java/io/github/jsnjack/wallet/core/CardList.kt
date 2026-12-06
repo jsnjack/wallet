@@ -37,7 +37,7 @@ object CardList {
         val q = query.trim()
         if (q.isEmpty()) return true
         if (card.name.contains(q, ignoreCase = true) || card.note.contains(q, ignoreCase = true)) return true
-        if (card.kind == CardKind.PARCEL_RETURN && Parcels.carrier(card.details)?.contains(q, ignoreCase = true) == true) return true
+        if (card.kind.parcel && listOfNotNull(Parcels.carrier(card.details), Parcels.pickupPoint(card.details)).any { it.contains(q, ignoreCase = true) }) return true
         val compact = q.filterNot(Char::isWhitespace)
         return compact.length >= MIN_SEARCH_DIGITS && compact.all(Char::isDigit) &&
             card.code.filterNot(Char::isWhitespace).contains(compact)
@@ -63,7 +63,7 @@ object CardList {
      * in their [arranged] order first, then the most used other cards. Parcel returns stay inside Wallet.
      */
     fun quickAccess(cards: List<Card>, usage: Map<String, Usage>, limit: Int, arranged: List<String> = emptyList()): List<Card> {
-        val eligible = cards.filterNot { it.kind == CardKind.PARCEL_RETURN }
+        val eligible = cards.filterNot { it.kind.parcel }
         return (favourites(eligible, arranged) + mostUsed(eligible.filterNot { it.pinned }, usage, limit)).take(limit)
     }
 

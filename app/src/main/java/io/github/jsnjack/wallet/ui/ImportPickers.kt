@@ -25,7 +25,7 @@ class ImportPickers(
     /** Opens the file picker for a .pkpass, a PDF or an image. */
     fun pickFile() = files.launch(IMPORT_TYPES)
 
-    /** Opens the file picker for a screenshot or PDF containing the shop's drop-off code. */
+    /** Opens the file picker for a screenshot or PDF containing a parcel's pickup or drop-off code. */
     fun pickReturn() = returns.launch(arrayOf("image/*", "application/pdf"))
 }
 

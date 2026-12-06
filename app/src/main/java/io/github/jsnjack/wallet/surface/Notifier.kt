@@ -12,7 +12,6 @@ import androidx.annotation.RequiresApi
 import io.github.jsnjack.wallet.MainActivity
 import io.github.jsnjack.wallet.R
 import io.github.jsnjack.wallet.core.Card
-import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.FlightChange
 import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
@@ -61,26 +60,26 @@ object Notifier {
         live: LiveFlight?,
         progress: Int?,
         reminders: List<Card>,
-        returns: List<Card>,
-        returnSchedule: ParcelReminders,
+        parcels: List<Card>,
+        parcelSchedule: ParcelReminders,
         settings: AppSettings,
     ) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!settings.notifications.value || !manager.areNotificationsEnabled()) {
             manager.cancel(TODAY_ID)
-            ParcelNotifications.update(context, manager, returns, returnSchedule, settings, enabled = false)
+            ParcelNotifications.update(context, manager, parcels, parcelSchedule, settings, enabled = false)
             return
         }
         createChannels(context, manager)
         if (today == null) manager.cancel(TODAY_ID) else manager.notify(TODAY_ID, todayNotification(context, today, live, progress))
 
-        val due = reminders.filterNot { it.kind == CardKind.PARCEL_RETURN }.associateBy { "${it.id}@${it.expires?.date}" }
+        val due = reminders.filterNot { it.kind.parcel }.associateBy { "${it.id}@${it.expires?.date}" }
         val posted = settings.postedReminders
         due.filterKeys { it !in posted }.values.forEach { card ->
             manager.notify(REMINDER_ID_BASE + Math.floorMod(card.id.hashCode(), REMINDER_ID_RANGE), reminder(context, card))
         }
         settings.postedReminders = due.keys
-        ParcelNotifications.update(context, manager, returns, returnSchedule, settings, enabled = canPostReminders(context))
+        ParcelNotifications.update(context, manager, parcels, parcelSchedule, settings, enabled = canPostReminders(context))
     }
 
     private fun createChannels(context: Context, manager: NotificationManager) {

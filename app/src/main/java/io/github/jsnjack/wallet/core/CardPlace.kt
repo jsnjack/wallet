@@ -14,7 +14,7 @@ object CardPlace {
     /** The detail label for coordinates, as "52.09170, 5.11310". */
     const val LOCATION = "Location"
 
-    private val VENUE_LABELS = setOf("venue", "locatie", "location name")
+    private val VENUE_LABELS = setOf("venue", "locatie", "location name", "pickup point")
     private val ADDRESS_LABELS = setOf("address", "adres", "venue address")
     private val COORDINATES = Regex("""^-?\d{1,2}\.\d+, ?-?\d{1,3}\.\d+$""")
 

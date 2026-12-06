@@ -97,6 +97,66 @@ class ParcelsTest {
     }
 
     @Test
+    fun `lists pickups with returns and keeps them out of quick access`() {
+        val pickup = draft.copy(kind = CardKind.PARCEL_PICKUP, expires = deadline, details = Parcels.withPickupPoint(emptyList(), "Primera Centrum"))
+            .toCard("pickup", 1)
+        val undatedReturn = draft.toCard("return", 2)
+        assertEquals(listOf(pickup, undatedReturn), Parcels.pending(listOf(undatedReturn, pickup)))
+        assertTrue(CardList.matches(pickup, "primera"))
+        assertTrue(CardList.quickAccess(listOf(pickup), mapOf(pickup.id to Usage(5, 1)), 3).isEmpty())
+        assertNull(Parcels.matching(listOf(undatedReturn), pickup.copy(id = "same code")))
+    }
+
+    @Test
+    fun `estimates a pickup date from the carrier and leaves a return undated`() {
+        val today = LocalDate.of(2026, 12, 6)
+        assertEquals(DayTime(today.plusDays(3)), Parcels.estimatedPickupBy("Amazon Locker", today))
+        assertEquals(DayTime(today.plusDays(7)), Parcels.estimatedPickupBy("PostNL", today))
+        assertEquals(DayTime(today.plusDays(9)), Parcels.estimatedPickupBy("DHL eCommerce", today))
+        assertEquals(DayTime(today.plusDays(14)), Parcels.estimatedPickupBy("Vinted Go", today))
+        assertEquals(DayTime(today.plusDays(7)), Parcels.estimatedPickupBy(null, today))
+
+        val name = { kind: CardKind, source: String? -> "${source ?: "?"} ${kind.name}" }
+        assertEquals(
+            ParcelGuess("Zalando PARCEL_PICKUP", DayTime(today.plusDays(7))),
+            Parcels.guess(CardKind.PARCEL_PICKUP, "Zalando", "PostNL", null, today, name),
+        )
+        assertEquals(DayTime(today), Parcels.guess(CardKind.PARCEL_PICKUP, null, "PostNL", DayTime(today), today, name).expires)
+        assertEquals(ParcelGuess("DHL PARCEL_RETURN", null), Parcels.guess(CardKind.PARCEL_RETURN, null, "DHL", null, today, name))
+        assertEquals(ParcelGuess(), Parcels.guess(CardKind.LOYALTY, "Zalando", null, null, today, name))
+    }
+
+    @Test
+    fun `a better guess replaces only what the user has not changed`() {
+        val first = ParcelGuess("Parcel", DayTime(LocalDate.of(2026, 12, 13)))
+        val better = ParcelGuess("Zalando parcel", DayTime(LocalDate.of(2026, 12, 11)))
+        val guessed = CardDraft(code = "x", kind = CardKind.PARCEL_PICKUP).withGuess(ParcelGuess(), first)
+        assertEquals("Parcel", guessed.name)
+        assertEquals(better.expires, guessed.withGuess(first, better).expires)
+        assertEquals("Zalando parcel", guessed.withGuess(first, better).name)
+
+        val typed = guessed.copy(name = "Shoes", expires = null)
+        assertEquals(typed, typed.withGuess(first, better))
+        // Leaving parcels drops the guesses that would archive a loyalty card.
+        assertEquals(CardDraft(code = "x", kind = CardKind.PARCEL_PICKUP), guessed.withGuess(first, ParcelGuess()))
+    }
+
+    @Test
+    fun `switching between pick up and drop off keeps everything filled in`() {
+        val pickup = draft.copy(
+            kind = CardKind.PARCEL_PICKUP,
+            expires = deadline,
+            pin = "4821",
+            details = Parcels.withCarrier(Parcels.withPickupPoint(emptyList(), "Primera"), "PostNL"),
+        )
+        assertEquals(pickup.copy(kind = CardKind.PARCEL_RETURN), pickup.withKind(CardKind.PARCEL_RETURN))
+        assertEquals(pickup, pickup.withKind(CardKind.PARCEL_RETURN).withKind(CardKind.PARCEL_PICKUP))
+        val fromTicket = draft.copy(kind = CardKind.TICKET, pin = "1", event = DayTime(now.toLocalDate())).withKind(CardKind.PARCEL_PICKUP)
+        assertEquals("", fromTicket.pin)
+        assertNull(fromTicket.event)
+    }
+
+    @Test
     fun `surfaces the deadline and archives after drop-off or the end of the last day`() {
         val saved = draft.copy(expires = deadline).toCard("return", 1)
         assertEquals(listOf(saved), agenda.remindersDue(listOf(saved), now))

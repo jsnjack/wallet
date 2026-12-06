@@ -6,17 +6,28 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.text.format.DateUtils
 import io.github.jsnjack.wallet.MainActivity
 import io.github.jsnjack.wallet.R
 import io.github.jsnjack.wallet.core.Card
+import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.ParcelReminders
+import io.github.jsnjack.wallet.core.Parcels
 import io.github.jsnjack.wallet.store.AppSettings
+import java.time.ZoneId
 
 internal fun returnLabelAge(context: Context, age: Int): String =
     if (age == 0) context.getString(R.string.return_label_age_today)
     else context.resources.getQuantityString(R.plurals.return_label_age, age, age)
 
-/** Reconciles the visible batch separately from the durable delivery history. */
+/** How long [card] has been waiting in Wallet: a return label's age, or how long a pickup has waited. */
+internal fun parcelAge(context: Context, card: Card, age: Int): String = when {
+    card.kind != CardKind.PARCEL_PICKUP -> returnLabelAge(context, age)
+    age == 0 -> context.getString(R.string.pickup_age_today)
+    else -> context.resources.getQuantityString(R.plurals.pickup_age, age, age)
+}
+
+/** Parcel reminders as one notification; reconciles the visible batch separately from the durable delivery history. */
 object ParcelNotifications {
     const val ACTION_OPEN = "io.github.jsnjack.wallet.action.SHOW_DROP_OFFS"
     private const val ID = 300_000
@@ -90,20 +101,32 @@ object ParcelNotifications {
     ) {
         val single = members.singleOrNull()?.let(pending::getValue)
         val title = if (single != null) {
+            val pickup = single.kind == CardKind.PARCEL_PICKUP
             val deadlineTomorrow = single.id in deadlines && single.expires?.date == schedule.today.plusDays(1)
-            context.getString(if (deadlineTomorrow) R.string.notify_return_title else R.string.notify_return_repeat_title)
+            context.getString(
+                when {
+                    pickup && schedule.lastDay(single) -> R.string.notify_pickup_last_day_title
+                    pickup && deadlineTomorrow -> R.string.notify_pickup_title
+                    pickup -> R.string.notify_pickup_repeat_title
+                    deadlineTomorrow -> R.string.notify_return_title
+                    else -> R.string.notify_return_repeat_title
+                },
+            )
         } else {
-            context.resources.getQuantityString(R.plurals.notify_return_group_title, members.size, members.size)
+            val pickups = members.count { pending.getValue(it).kind == CardKind.PARCEL_PICKUP }
+            val plural = when (pickups) {
+                0 -> R.plurals.notify_return_group_title
+                members.size -> R.plurals.notify_pickup_group_title
+                else -> R.plurals.notify_parcel_group_title
+            }
+            context.resources.getQuantityString(plural, members.size, members.size)
         }
-        val body = if (single != null) {
+        val body = if (single?.kind == CardKind.PARCEL_PICKUP) {
+            context.getString(R.string.notify_pickup_text, pickupSummary(context, single))
+        } else if (single != null) {
             context.getString(R.string.notify_return_text, returnLabelAge(context, schedule.ageDays(single)))
         } else {
-            val oldest = members.maxOf { schedule.ageDays(pending.getValue(it)) }
-            val ageText = if (oldest == 0) context.getString(R.string.notify_return_group_today)
-            else context.resources.getQuantityString(R.plurals.notify_return_group_age, oldest, oldest)
-            val dueTomorrow = deadlines.count { pending[it]?.expires?.date == schedule.today.plusDays(1) }
-            if (dueTomorrow == 0) ageText
-            else context.getString(R.string.notify_return_group_due_tomorrow, dueTomorrow, ageText)
+            groupBody(context, members.map(pending::getValue), deadlines, schedule)
         }
         val extras = Bundle().apply {
             putStringArray(MEMBERS, members.toTypedArray())
@@ -122,6 +145,37 @@ object ParcelNotifications {
             .addExtras(extras)
             .build()
         manager.notify(ID, alert)
+    }
+
+    // "Zalando · Primera Centrum · Pick up by Fri, 11 Dec": what to fetch, where, and by when.
+    private fun pickupSummary(context: Context, card: Card): String = listOfNotNull(
+        card.name,
+        Parcels.pickupPoint(card.details) ?: Parcels.carrier(card.details),
+        card.expires?.let { by ->
+            val millis = by.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val flags = DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or
+                DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
+            context.getString(R.string.pickup_pick_up_by, DateUtils.formatDateTime(context, millis, flags))
+        },
+    ).joinToString(" · ")
+
+    // The parcels' names, then what is pressing: how many to fetch and to bring, last days, deadlines tomorrow, the oldest label.
+    private fun groupBody(context: Context, parcels: List<Card>, deadlines: Set<String>, schedule: ParcelReminders): String {
+        val returns = parcels.filter { it.kind != CardKind.PARCEL_PICKUP }
+        val pickups = parcels.size - returns.size
+        val lastDays = parcels.count(schedule::lastDay)
+        val dueTomorrow = deadlines.count { id -> parcels.firstOrNull { it.id == id }?.expires?.date == schedule.today.plusDays(1) }
+        val oldest = returns.maxOfOrNull(schedule::ageDays)
+        return listOfNotNull(
+            parcels.joinToString(", ") { it.name } + ".",
+            context.getString(R.string.notify_parcel_group_split, pickups, returns.size).takeIf { pickups > 0 && returns.isNotEmpty() },
+            lastDays.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.notify_pickup_group_last_day, it, it) },
+            dueTomorrow.takeIf { it > 0 }?.let { context.getString(R.string.notify_return_group_due_tomorrow, it, "").trim() },
+            oldest?.let {
+                if (it == 0) context.getString(R.string.notify_return_group_today)
+                else context.resources.getQuantityString(R.plurals.notify_return_group_age, it, it)
+            },
+        ).joinToString(" ")
     }
 
     private fun openDropOffs(context: Context): PendingIntent = PendingIntent.getActivity(

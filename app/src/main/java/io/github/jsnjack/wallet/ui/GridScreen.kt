@@ -98,7 +98,6 @@ import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CardOrder
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
-import io.github.jsnjack.wallet.core.Parcels
 import io.github.jsnjack.wallet.core.LiveFlight
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.UpNextReason
@@ -114,7 +113,7 @@ private val TILE_GAP = 8.dp
 private data class GridSection(val key: String, val label: Int?, val cards: List<Card>)
 
 /**
- * The card grid keeps "Up next" just above the bottom bar. Pending drop-offs
+ * The card grid keeps "Up next" just above the bottom bar. Pending parcels
  * make the grid fill from the top so every parcel row pushes All cards down.
  */
 @Composable
@@ -126,22 +125,22 @@ fun GridScreen(vm: WalletViewModel) {
     val archivedMatches by vm.archivedMatches.collectAsStateWithLifecycle()
     val upNext by vm.upNext.collectAsStateWithLifecycle()
     val favourites by vm.favourites.collectAsStateWithLifecycle()
-    val dropOffs by vm.dropOffs.collectAsStateWithLifecycle()
+    val parcels by vm.parcels.collectAsStateWithLifecycle()
     val groupSizes by vm.groupSizes.collectAsStateWithLifecycle()
     val flightChecks by vm.flightChecks.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val order by vm.order.collectAsStateWithLifecycle()
-    val showDropOffSection by vm.showDropOffSection.collectAsStateWithLifecycle()
+    val showParcelSection by vm.showParcelSection.collectAsStateWithLifecycle()
     var menuFor by remember { mutableStateOf<Card?>(null) }
     var confirmDelete by remember { mutableStateOf<Card?>(null) }
     var more by remember { mutableStateOf(false) }
     val ltr = LocalLayoutDirection.current
     val showRail = favourites.isNotEmpty() && query.isBlank()
     val showNowBar = upNext.isNotEmpty() && query.isBlank()
-    val shownDropOffs = remember(dropOffs, query) { dropOffs.filter { CardList.matches(it, query) } }
+    val shownParcels = remember(parcels, query) { parcels.filter { CardList.matches(it, query) } }
     val mostUsed = order == CardOrder.MOST_USED
-    val hasDropOffs = dropOffs.isNotEmpty()
-    val bottomUp = mostUsed && !hasDropOffs
+    val hasParcels = parcels.isNotEmpty()
+    val bottomUp = mostUsed && !hasParcels
     val bottomSpace = 76.dp + (if (showRail) RAIL_HEIGHT + 10.dp else 0.dp) + (if (showNowBar) NOW_BAR_HEIGHT else 0.dp)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -149,21 +148,21 @@ fun GridScreen(vm: WalletViewModel) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
             TitleBar(
                 title = stringResource(R.string.app_name),
-                subtitle = pluralStringResource(R.plurals.card_count, all.size + dropOffs.size, all.size + dropOffs.size),
+                subtitle = pluralStringResource(R.plurals.card_count, all.size + parcels.size, all.size + parcels.size),
             )
             when {
-                all.isEmpty() && dropOffs.isEmpty() && archivedMatches.isEmpty() ->
+                all.isEmpty() && parcels.isEmpty() && archivedMatches.isEmpty() ->
                     Hint(stringResource(R.string.grid_empty_title), stringResource(R.string.grid_empty_body))
-                query.isNotBlank() && visible.isEmpty() && shownDropOffs.isEmpty() && archivedMatches.isEmpty() ->
+                query.isNotBlank() && visible.isEmpty() && shownParcels.isEmpty() && archivedMatches.isEmpty() ->
                     Hint(stringResource(R.string.grid_no_match), null)
                 else -> CompositionLocalProvider(LocalLayoutDirection provides if (mostUsed) LayoutDirection.Rtl else ltr) {
                     // Enter the grid at its new starting edge when the first or last pending return changes the layout.
-                    val gridState = key(hasDropOffs) { rememberLazyGridState() }
+                    val gridState = key(hasParcels) { rememberLazyGridState() }
                     val dated = if (query.isBlank()) comingUp else emptyList()
-                    LaunchedEffect(showDropOffSection, shownDropOffs.isNotEmpty(), dated.size, gridState) {
-                        if (showDropOffSection && shownDropOffs.isNotEmpty()) {
+                    LaunchedEffect(showParcelSection, shownParcels.isNotEmpty(), dated.size, gridState) {
+                        if (showParcelSection && shownParcels.isNotEmpty()) {
                             gridState.scrollToItem(if (dated.isEmpty()) 0 else dated.size + 1)
-                            vm.dropOffSectionShown()
+                            vm.parcelSectionShown()
                         }
                     }
                     LazyVerticalGrid(
@@ -172,13 +171,13 @@ fun GridScreen(vm: WalletViewModel) {
                         reverseLayout = bottomUp,
                         contentPadding = PaddingValues(start = SCREEN_PADDING, end = SCREEN_PADDING, top = 8.dp, bottom = bottomSpace),
                         horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
-                        verticalArrangement = Arrangement.spacedBy(TILE_GAP, if (hasDropOffs) Alignment.Top else Alignment.Bottom),
+                        verticalArrangement = Arrangement.spacedBy(TILE_GAP, if (hasParcels) Alignment.Top else Alignment.Bottom),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         val sections = listOf(
                             GridSection("coming-up", R.string.grid_coming_up, dated),
-                            GridSection("parcel-drop-off", R.string.grid_parcel_drop_off, shownDropOffs),
-                            GridSection("all", R.string.grid_all_cards.takeIf { dated.isNotEmpty() || shownDropOffs.isNotEmpty() }, visible),
+                            GridSection("parcels", R.string.grid_parcel_drop_off, shownParcels),
+                            GridSection("all", R.string.grid_all_cards.takeIf { dated.isNotEmpty() || shownParcels.isNotEmpty() }, visible),
                         ).filter { it.cards.isNotEmpty() }
                         // Reverse the emission order with reverseLayout so headings stay above their tiles.
                         for (section in if (bottomUp) sections.asReversed() else sections) {
@@ -217,7 +216,7 @@ fun GridScreen(vm: WalletViewModel) {
             BottomBar(
                 query = query,
                 onQuery = { vm.query.value = it },
-                onOpenFirst = { (shownDropOffs.firstOrNull() ?: visible.firstOrNull() ?: archivedMatches.firstOrNull())?.let { vm.openCard(it.id) } },
+                onOpenFirst = { (shownParcels.firstOrNull() ?: visible.firstOrNull() ?: archivedMatches.firstOrNull())?.let { vm.openCard(it.id) } },
                 onMore = { more = true },
                 onAdd = vm::startScan,
                 modifier = Modifier,
@@ -511,12 +510,12 @@ private fun SectionTitle(text: String) {
 
 @Composable
 private fun GridTile(card: Card, count: Int, now: LocalDateTime, vm: WalletViewModel, onMenu: () -> Unit) {
-    val parcel = card.kind == CardKind.PARCEL_RETURN
+    val parcel = card.kind.parcel
     CardTile(
         name = card.name,
         count = count,
         date = if (parcel) null else CardDates.next(card, now),
-        label = if (parcel) Parcels.carrier(card.details) ?: stringResource(R.string.grid_drop_off_no_carrier) else null,
+        label = if (parcel) parcelLabel(card) else null,
         color = card.color,
         kind = card.kind,
         pinned = card.pinned && !parcel,
@@ -546,7 +545,7 @@ private fun CardMenuSheet(card: Card, vm: WalletViewModel, onDelete: () -> Unit,
             Text(card.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(4.dp))
-        if (card.kind != CardKind.PARCEL_RETURN) {
+        if (!card.kind.parcel) {
             SheetRow(stringResource(if (card.pinned) R.string.menu_unpin else R.string.menu_keep_at_top), R.drawable.ic_star_filled) {
                 onDismiss(); vm.togglePinned(card.id)
             }

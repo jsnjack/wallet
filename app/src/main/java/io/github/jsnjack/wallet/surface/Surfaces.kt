@@ -12,7 +12,6 @@ import io.github.jsnjack.wallet.WalletApplication
 import io.github.jsnjack.wallet.core.Agenda
 import io.github.jsnjack.wallet.core.Card
 import io.github.jsnjack.wallet.core.CardGroups
-import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
@@ -58,27 +57,27 @@ class Surfaces(
         }
         val cards = store.cards.value
         val shown = tiles(cards, agenda, now)
-        val regularCards = shown.filterNot { it.kind == CardKind.PARCEL_RETURN }
+        val regularCards = shown.filterNot { it.kind.parcel }
         val today = agenda.today(regularCards, now).firstOrNull()
         val live = today?.card?.let(FlightRef::of)?.let { flights.checks.value[it.id]?.flight }
         val departure = today?.takeIf { it.reason == UpNextReason.FLIGHT }?.card?.event
             ?.let { event -> live?.departureAt(zone) ?: event.time?.let { event.date.atTime(it).atZone(zone).toInstant() } }
         val progress = FlightProgress.of(departure, live?.arrivalAt(zone), live?.state, instant)
-        val returns = cards.filter { it.kind == CardKind.PARCEL_RETURN }
-        val returnSchedule = ParcelReminders(now, zone)
-        Notifier.update(context, today, live, progress, agenda.remindersDue(cards, now), returns, returnSchedule, settings)
+        val parcels = cards.filter { it.kind.parcel }
+        val parcelSchedule = ParcelReminders(now, zone)
+        Notifier.update(context, today, live, progress, agenda.remindersDue(cards, now), parcels, parcelSchedule, settings)
         Widgets.update(context, agenda.upNext(regularCards, now).firstOrNull(), CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value))
         afterRefresh()
         // Last: when AgendaWorker runs this, replacing its own work cancels it.
         // Measured between instants, so a daylight saving change in between does not move the run by an hour.
-        val nextReturn = if (settings.notifications.value && Notifier.canPostReminders(context)) {
+        val nextParcel = if (settings.notifications.value && Notifier.canPostReminders(context)) {
             val muted = settings.mutedReturnReminders.value
-            returns.mapNotNull { returnSchedule.next(it, it.id in muted) }.minOrNull()?.atZone(zone)?.toInstant()
+            parcels.mapNotNull { parcelSchedule.next(it, it.id in muted) }.minOrNull()?.atZone(zone)?.toInstant()
         } else null
         val next = listOfNotNull(
             agenda.nextChange(cards, now).atZone(zone).toInstant(),
             FlightProgress.nextUpdate(departure, progress, instant),
-            nextReturn,
+            nextParcel,
         ).min()
         schedule(Duration.between(instant, next))
     }
@@ -90,7 +89,7 @@ class Surfaces(
         val now = LocalDateTime.now(zone)
         val agenda = agenda(zone)
         val shown = tiles(store.cards.value, agenda, now)
-        return agenda.upNext(shown, now).firstOrNull { it.card.kind != CardKind.PARCEL_RETURN }?.card
+        return agenda.upNext(shown, now).firstOrNull { !it.card.kind.parcel }?.card
             ?: CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value).firstOrNull()
     }
 

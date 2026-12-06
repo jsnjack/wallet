@@ -1,7 +1,12 @@
 package io.github.jsnjack.wallet.core
 
 /** What a card is used for; decides its label, form fields and code screen. */
-enum class CardKind { LOYALTY, PARCEL_RETURN, MEMBERSHIP, VOUCHER, GIFT_CARD, TICKET, BOARDING_PASS, OTHER }
+enum class CardKind {
+    LOYALTY, PARCEL_RETURN, PARCEL_PICKUP, MEMBERSHIP, VOUCHER, GIFT_CARD, TICKET, BOARDING_PASS, OTHER;
+
+    /** A parcel to drop off or pick up: shown above the grid, with reminders, until it is done. */
+    val parcel: Boolean get() = this == PARCEL_RETURN || this == PARCEL_PICKUP
+}
 
 /**
  * Barcode symbologies the app can read and draw. A [linear] code is one row

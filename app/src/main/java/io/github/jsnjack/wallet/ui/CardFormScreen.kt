@@ -84,6 +84,7 @@ import io.github.jsnjack.wallet.platform.Biometrics
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 private val EXPIRING_KINDS = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD, CardKind.MEMBERSHIP)
@@ -92,6 +93,10 @@ private val PIN_KINDS = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD)
 private val DETAIL_KINDS = setOf(CardKind.TICKET, CardKind.BOARDING_PASS, CardKind.OTHER)
 private val CHECKED_FORMATS = setOf(CodeFormat.EAN_13, CodeFormat.EAN_8, CodeFormat.UPC_A)
 private val RETURN_CARRIERS = listOf("DHL", "PostNL", "UPS", "DPD", "GLS", "Mondial Relay")
+private val PICKUP_CARRIERS = listOf("PostNL", "DHL", "DPD", "UPS", "GLS", "Amazon Locker", "Vinted Go")
+
+// The hold times carriers publish: Amazon Locker 3 days, PostNL and DHL about a week, Vinted Go 14 days.
+private val PICKUP_DAYS = listOf(3, 7, 14)
 
 /** New-card and edit form; its fields follow the kind of card. */
 @Composable
@@ -151,7 +156,7 @@ fun CardFormScreen(vm: WalletViewModel) {
                 ScreenshotTextStatus.UNAVAILABLE -> TextButton(onClick = vm::readScreenshotText) {
                     Text(stringResource(R.string.form_return_retry_text))
                 }
-                ScreenshotTextStatus.NO_DETAILS -> if (current.kind == CardKind.PARCEL_RETURN) {
+                ScreenshotTextStatus.NO_DETAILS -> if (current.kind.parcel) {
                     Text(stringResource(R.string.form_return_no_details), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ScreenshotTextStatus.NONE -> Unit
@@ -178,13 +183,20 @@ fun CardFormScreen(vm: WalletViewModel) {
                     }
                 }
             }
-            if (current.kind == CardKind.PARCEL_RETURN) {
-                ParcelReturnFields(current, update)
+            if (current.kind.parcel) {
+                ParcelFields(current, vm, update)
             }
             WalletField(
                 value = current.code,
                 onValueChange = { code -> update { it.withCode(code) } },
-                label = stringResource(if (current.kind == CardKind.PARCEL_RETURN) R.string.form_return_code else R.string.form_number, current.format.label),
+                label = stringResource(
+                    when (current.kind) {
+                        CardKind.PARCEL_RETURN -> R.string.form_return_code
+                        CardKind.PARCEL_PICKUP -> R.string.form_pickup_code
+                        else -> R.string.form_number
+                    },
+                    current.format.label,
+                ),
                 singleLine = current.format.linear,
                 maxLines = 3,
                 isError = showProblem && (problem == DraftProblem.CODE_MISSING || problem == DraftProblem.CODE_NOT_DRAWABLE),
@@ -202,14 +214,18 @@ fun CardFormScreen(vm: WalletViewModel) {
                 TextButton(onClick = { pickFormat = true }) { Text(stringResource(R.string.form_change_format)) }
             }
             SectionLabel(stringResource(R.string.form_kind))
-            val kindLabels = CardKind.entries.associateWith { stringResource(kindLabel(it)) }
-            ChipRow(CardKind.entries, current.kind, { kindLabels.getValue(it) }, vm::selectKind)
+            // One Parcel chip for both directions; the parcel fields switch between pick up and drop off.
+            val kinds = CardKind.entries.filterNot { it == CardKind.PARCEL_PICKUP }
+            val kindLabels = kinds.associateWith { stringResource(if (it == CardKind.PARCEL_RETURN) R.string.kind_parcel else kindLabel(it)) }
+            ChipRow(kinds, if (current.kind.parcel) CardKind.PARCEL_RETURN else current.kind, { kindLabels.getValue(it) }) { kind ->
+                if (kind == CardKind.PARCEL_RETURN) vm.selectParcel() else vm.selectKind(kind)
+            }
 
             KindFields(current, showProblem && problem == DraftProblem.BALANCE_INVALID, update)
 
             SectionLabel(stringResource(R.string.form_color))
             Swatches(current) { color -> update { it.copy(color = color) } }
-            if (current.kind != CardKind.PARCEL_RETURN) {
+            if (!current.kind.parcel) {
                 WalletField(
                     value = current.note,
                     onValueChange = { note -> update { it.copy(note = note) } },
@@ -218,7 +234,7 @@ fun CardFormScreen(vm: WalletViewModel) {
                 )
             }
             Group {
-                if (current.kind != CardKind.PARCEL_RETURN) {
+                if (!current.kind.parcel) {
                     ToggleRow(stringResource(R.string.form_keep_at_top), current.pinned) { on -> update { it.copy(pinned = on) } }
                     GroupDivider()
                 }
@@ -258,29 +274,69 @@ fun CardFormScreen(vm: WalletViewModel) {
     }
 }
 
+/**
+ * Pick up or drop off, then what Wallet could fill in: carrier, date, and
+ * for a pickup the pickup point and a locker code. Each one can be fixed
+ * with a tap.
+ */
 @Composable
-private fun ParcelReturnFields(draft: CardDraft, update: ((CardDraft) -> CardDraft) -> Unit) {
+private fun ParcelFields(draft: CardDraft, vm: WalletViewModel, update: ((CardDraft) -> CardDraft) -> Unit) {
+    val pickup = draft.kind == CardKind.PARCEL_PICKUP
     val carrier = Parcels.carrier(draft.details).orEmpty()
-    fun setCarrier(value: String) = update { it.copy(details = Parcels.withCarrier(it.details, value)) }
 
+    Row(horizontalArrangement = CHIP_GAP) {
+        WalletChip(stringResource(R.string.form_parcel_pick_up), selected = pickup, onClick = { vm.selectKind(CardKind.PARCEL_PICKUP) })
+        WalletChip(stringResource(R.string.form_parcel_drop_off), selected = !pickup, onClick = { vm.selectKind(CardKind.PARCEL_RETURN) })
+    }
     WalletField(
         value = carrier,
-        onValueChange = ::setCarrier,
+        onValueChange = vm::setParcelCarrier,
         label = stringResource(R.string.form_return_carrier),
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
     )
     FlowRow(horizontalArrangement = CHIP_GAP, verticalArrangement = CHIP_GAP) {
-        RETURN_CARRIERS.forEach { option ->
-            WalletChip(option, selected = carrier.equals(option, ignoreCase = true), onClick = { setCarrier(option) })
+        (if (pickup) PICKUP_CARRIERS else RETURN_CARRIERS).forEach { option ->
+            WalletChip(option, selected = carrier.equals(option, ignoreCase = true), onClick = { vm.setParcelCarrier(option) })
         }
     }
-    DayTimeField(stringResource(R.string.form_return_deadline), draft.expires) { value -> update { it.copy(expires = value) } }
+    DayTimeField(stringResource(if (pickup) R.string.form_pickup_deadline else R.string.form_return_deadline), draft.expires) { value ->
+        update { it.copy(expires = value) }
+    }
+    if (pickup) {
+        // Days count from when the parcel was first saved, as the estimate does.
+        val from = draft.createdAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() } ?: LocalDate.now()
+        if (draft.expires == Parcels.estimatedPickupBy(carrier.ifBlank { null }, from)) {
+            Text(stringResource(R.string.form_pickup_estimated), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        FlowRow(horizontalArrangement = CHIP_GAP, verticalArrangement = CHIP_GAP) {
+            PICKUP_DAYS.forEach { days ->
+                val date = DayTime(from.plusDays(days.toLong()))
+                WalletChip(pluralStringResource(R.plurals.form_pickup_in_days, days, days), selected = draft.expires == date, onClick = {
+                    update { it.copy(expires = date) }
+                })
+            }
+        }
+        WalletField(
+            value = Parcels.pickupPoint(draft.details).orEmpty(),
+            onValueChange = { place -> update { it.copy(details = Parcels.withPickupPoint(it.details, place)) } },
+            label = stringResource(R.string.form_pickup_point),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        WalletField(
+            value = draft.pin,
+            onValueChange = { pin -> update { it.copy(pin = pin) } },
+            label = stringResource(R.string.form_pickup_pin),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     WalletField(
         value = draft.note,
         onValueChange = { note -> update { it.copy(note = note) } },
-        label = stringResource(R.string.form_return_instructions),
+        label = stringResource(if (pickup) R.string.form_pickup_instructions else R.string.form_return_instructions),
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -297,7 +353,7 @@ private fun KindFields(draft: CardDraft, balanceError: Boolean, update: ((CardDr
         DayTimeField(stringResource(R.string.form_valid_from), draft.validFrom) { value -> update { it.copy(validFrom = value) } }
     }
     // Any kind can carry an end date from a pass or an earlier kind; it archives the card, so it must be visible.
-    if (draft.kind != CardKind.PARCEL_RETURN && (draft.kind in EXPIRING_KINDS || draft.expires != null)) {
+    if (!draft.kind.parcel && (draft.kind in EXPIRING_KINDS || draft.expires != null)) {
         DayTimeField(stringResource(R.string.form_expires), draft.expires) { value -> update { it.copy(expires = value) } }
     }
     if (draft.kind == CardKind.GIFT_CARD) {
@@ -312,7 +368,7 @@ private fun KindFields(draft: CardDraft, balanceError: Boolean, update: ((CardDr
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (draft.kind in PIN_KINDS || draft.pin.isNotEmpty()) {
+    if (!draft.kind.parcel && (draft.kind in PIN_KINDS || draft.pin.isNotEmpty())) {
         WalletField(
             value = draft.pin,
             onValueChange = { pin -> update { it.copy(pin = pin) } },
@@ -321,11 +377,15 @@ private fun KindFields(draft: CardDraft, balanceError: Boolean, update: ((CardDr
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    val parcelReturn = draft.kind == CardKind.PARCEL_RETURN
-    val otherDetails = if (parcelReturn) draft.details.filterNot(Parcels::isCarrier) else draft.details
+    // A parcel's carrier and pickup point have their own fields above.
+    val parcel = draft.kind.parcel
+    val otherDetails = if (parcel) draft.details.filterNot { Parcels.isCarrier(it) || Parcels.isPickupPoint(it) } else draft.details
     if (draft.kind in DETAIL_KINDS || otherDetails.isNotEmpty()) {
         DetailsEditor(otherDetails) { list ->
-            update { it.copy(details = if (parcelReturn) Parcels.withCarrier(list, Parcels.carrier(it.details).orEmpty()) else list) }
+            update { current ->
+                val kept = Parcels.withPickupPoint(Parcels.withCarrier(list, Parcels.carrier(current.details).orEmpty()), Parcels.pickupPoint(current.details).orEmpty())
+                current.copy(details = if (parcel) kept else list)
+            }
         }
     }
 }

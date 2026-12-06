@@ -34,18 +34,22 @@ shows, or delete it. Favourites sit in a strip above the search bar and stay
 where you put them: long-press one and drag it sideways to move it. The app
 icon's long-press menu and the widget list them in the same order.
 
-Pending returns appear under **Parcel drop-off** in the main grid, between
-Coming up and All cards. The grid starts at the top and each parcel row pushes
-All cards farther down. Each tile shows the carrier, and earlier deadlines
-come first. Share a return screenshot to Wallet, or use **More → Add parcel
-return**. Wallet reads the code and looks for return details in the screenshot.
+Parcels to pick up or drop off appear under **Parcels** in the main grid,
+between Coming up and All cards, earliest deadline first. Share the email's
+QR code screenshot to Wallet, or use **More → Add parcel**. Wallet reads the
+code and the text around it and picks **Pick up** or **Drop off** for you.
 The first text recognition attempt may download a model through Google Play
-Services. Confirm the suggested name and carrier, or enter them yourself.
-Set **Drop off by** when the shop gives you a date. With notifications on,
-Wallet reminds you every three days and shows how old the return label is.
-Tap the reminder to open the QR, or use **Remind every 3 days** on the code
-screen to mute that parcel. After the carrier accepts it, tap **Mark dropped
-off** to stop its reminders and move it to **Archive → Returns**.
+Services. Most parcels save with one tap: Wallet fills in a name, the
+carrier, the pickup point and the locker code when the email has them. A
+pickup's **Pick up by** date comes from the email, or else from the
+carrier's usual hold time (3 days for Amazon, Budbee and InPost, 9 for DHL,
+14 for Vinted Go and Homerr, 7 for others); change it if it is wrong.
+Set **Drop off by** when a shop gives you a return date. With notifications
+on, Wallet reminds you every day about pickups and every three days about
+returns. Tap the reminder to open the QR, or use **Remind every day** or
+**Remind every 3 days** on the code screen to mute that parcel. When you
+have it, tap **Mark picked up** or **Mark dropped off** to stop its
+reminders and move it to **Archive → Parcels**.
 
 Share (in that menu or at the bottom of a code) sends a picture of the code
 with the card's name. Anyone can show the picture at a till; Wallet on

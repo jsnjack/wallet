@@ -2,8 +2,9 @@ package io.github.jsnjack.wallet.core
 
 /**
  * Cards that belong together: boarding passes for one flight (one per
- * passenger, whatever the booking) and tickets for one show. The grid shows
- * one tile per group, and the code screen swipes only within a group.
+ * passenger, whatever the booking), tickets for one show, and parcels
+ * waiting with one carrier at one pickup point. The grid shows one tile per
+ * group, and the code screen swipes only within a group.
  */
 object CardGroups {
     /** One card per group, the one added first; cards outside a group pass through in their place. */
@@ -31,6 +32,11 @@ object CardGroups {
     private fun key(card: Card): Key? = when (card.kind) {
         CardKind.BOARDING_PASS -> FlightRef.of(card)?.let(Key::Flight)
         CardKind.TICKET -> card.event?.let { event -> card.name.trim().lowercase().takeIf { it.isNotEmpty() }?.let { Key.Show(it, event) } }
+        CardKind.PARCEL_PICKUP -> {
+            val carrier = Parcels.carrier(card.details)?.trim()?.lowercase()
+            val point = Parcels.pickupPoint(card.details)?.trim()?.lowercase()
+            if (carrier != null && point != null) Key.Pickup(carrier, point) else null
+        }
         else -> null
     }
 
@@ -38,6 +44,8 @@ object CardGroups {
         data class Flight(val ref: FlightRef) : Key
 
         data class Show(val name: String, val event: DayTime) : Key
+
+        data class Pickup(val carrier: String, val point: String) : Key
     }
 
     private val ORDER = compareBy<Card>({ it.createdAt }, { it.id })

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.jsnjack.wallet.core.Card
 import io.github.jsnjack.wallet.core.CardDate
 import io.github.jsnjack.wallet.core.CardDates
 import io.github.jsnjack.wallet.core.DateKind
@@ -58,6 +59,7 @@ import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CodeFormat
 import io.github.jsnjack.wallet.core.DayTime
 import io.github.jsnjack.wallet.core.Detail
+import io.github.jsnjack.wallet.core.Parcels
 import io.github.jsnjack.wallet.platform.CodeBitmaps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -130,7 +132,11 @@ fun CardTile(
                     lineHeight = if (large) 20.sp else 16.sp,
                 )
                 if (count > 1) {
-                    val members = if (kind == CardKind.BOARDING_PASS) R.plurals.tile_passengers else R.plurals.tile_tickets
+                    val members = when (kind) {
+                        CardKind.BOARDING_PASS -> R.plurals.tile_passengers
+                        CardKind.PARCEL_PICKUP -> R.plurals.tile_parcels
+                        else -> R.plurals.tile_tickets
+                    }
                     Text(pluralStringResource(members, count, count), color = content.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
                 }
             }
@@ -295,10 +301,23 @@ private val SQUARE_HEIGHT = 168.dp
 private const val LINEAR_QUIET_MODULES = 11
 private const val MATRIX_QUIET_MODULES = 2
 
+/** "Pick up · PostNL" or "Drop off · DHL": which way a parcel goes, and with which carrier. */
+@Composable
+fun parcelLabel(card: Card): String {
+    val carrier = Parcels.carrier(card.details)
+    val pickup = card.kind == CardKind.PARCEL_PICKUP
+    return when {
+        carrier == null -> stringResource(if (pickup) R.string.form_parcel_pick_up else R.string.form_parcel_drop_off)
+        pickup -> stringResource(R.string.parcel_pick_up_carrier, carrier)
+        else -> stringResource(R.string.parcel_drop_off_carrier, carrier)
+    }
+}
+
 /** The label for a kind of card. */
 fun kindLabel(kind: CardKind): Int = when (kind) {
     CardKind.LOYALTY -> R.string.kind_loyalty
     CardKind.PARCEL_RETURN -> R.string.kind_parcel_return
+    CardKind.PARCEL_PICKUP -> R.string.kind_parcel_pickup
     CardKind.MEMBERSHIP -> R.string.kind_membership
     CardKind.VOUCHER -> R.string.kind_voucher
     CardKind.GIFT_CARD -> R.string.kind_gift_card

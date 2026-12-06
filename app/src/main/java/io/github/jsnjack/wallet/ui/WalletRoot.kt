@@ -109,7 +109,11 @@ fun WalletRoot(vm: WalletViewModel) {
                 is UiEvent.MarkedUsed -> {
                     val result = snackbar.showSnackbar(
                         resources.getString(
-                            if (event.card.kind == CardKind.PARCEL_RETURN) R.string.message_return_dropped_off else R.string.message_marked_used,
+                            when (event.card.kind) {
+                                CardKind.PARCEL_RETURN -> R.string.message_return_dropped_off
+                                CardKind.PARCEL_PICKUP -> R.string.message_pickup_picked_up
+                                else -> R.string.message_marked_used
+                            },
                             event.card.name,
                         ),
                         actionLabel = resources.getString(R.string.action_undo),
@@ -187,7 +191,7 @@ private fun CodeChooser(choice: ImportChoices, vm: WalletViewModel, onDismiss: (
             modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
         )
         WalletChip(
-            stringResource(R.string.kind_parcel_return),
+            stringResource(R.string.kind_parcel),
             selected = choice.forReturn,
             onClick = { vm.chooseForReturn(!choice.forReturn) },
         )

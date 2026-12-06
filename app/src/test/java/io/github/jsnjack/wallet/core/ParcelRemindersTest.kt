@@ -3,6 +3,7 @@ package io.github.jsnjack.wallet.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
@@ -38,6 +39,20 @@ class ParcelRemindersTest {
         assertEquals(0, schedule(0, 16).ageDays(parcel))
         assertEquals(1, schedule(1, 0).ageDays(parcel))
         assertEquals(3, schedule(3).ageDays(parcel.copy(name = "Different title", updatedAt = Long.MAX_VALUE)))
+    }
+
+    @Test
+    fun `a pickup reminds every morning and knows its last day`() {
+        val pickup = parcel.copy(id = "pickup", kind = CardKind.PARCEL_PICKUP, expires = DayTime(firstDay.plusDays(3)))
+        assertEquals(firstDay.plusDays(1).atTime(9, 0), schedule(0, 16).next(pickup, muted = false))
+        assertEquals(ParcelReminders.Due(repeatAge = 1), schedule(1).due(pickup, false, 0, emptySet()))
+        assertEquals(ParcelReminders.Due(repeatAge = 2, deadlineKey = "pickup@${firstDay.plusDays(3)}"), schedule(2).due(pickup, false, 1, emptySet()))
+        assertEquals(ParcelReminders.Due(repeatAge = 3), schedule(3).due(pickup, false, 2, emptySet()))
+        assertTrue(schedule(3).lastDay(pickup))
+        assertFalse(schedule(3).lastDay(parcel.copy(expires = pickup.expires)))
+        // After the last day it is archived, so nothing more is scheduled.
+        assertNull(schedule(3, 10).next(pickup, muted = false))
+        assertNull(schedule(1).due(pickup, true, 0, emptySet()))
     }
 
     @Test

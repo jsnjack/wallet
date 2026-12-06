@@ -34,6 +34,7 @@ import io.github.jsnjack.wallet.core.Pkpass
 import io.github.jsnjack.wallet.core.Retention
 import io.github.jsnjack.wallet.core.ParcelReminders
 import io.github.jsnjack.wallet.core.ParcelFacts
+import io.github.jsnjack.wallet.core.ParcelGuess
 import io.github.jsnjack.wallet.core.ParcelText
 import io.github.jsnjack.wallet.core.TicketText
 import io.github.jsnjack.wallet.core.UpNext
@@ -109,7 +110,7 @@ sealed interface UiEvent {
     data class Counted(@param:PluralsRes val text: Int, val count: Int) : UiEvent
 }
 
-/** Codes from one file, with the original formats available when picking a drop-off code. */
+/** Codes from one file, with the original formats available when picking a parcel's code. */
 data class ImportChoices(
     val file: FileReadResult.Found,
     val nameHint: String?,
@@ -165,12 +166,12 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     /** Current cards in grid order, one tile per group (passengers on one flight, tickets for one show). */
     val cards: StateFlow<List<Card>> = combine(current, store.usage, settings.order) { list, usage, order ->
-        CardList.sorted(CardGroups.collapse(list.filterNot { it.kind == CardKind.PARCEL_RETURN }), usage, order)
+        CardList.sorted(CardGroups.collapse(list.filterNot { it.kind.parcel }), usage, order)
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** Active parcel returns in drop-off order, including ones without a deadline. */
-    val dropOffs: StateFlow<List<Card>> = current.map(Parcels::pending)
+    /** Parcels to pick up or drop off, nearest date first, one tile for parcels waiting at one pickup point. */
+    val parcels: StateFlow<List<Card>> = current.map { CardGroups.collapse(Parcels.pending(it)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** How many cards each grouped tile stands for, by the id of the card it shows. */
@@ -233,6 +234,8 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     private var screenshotFacts: ParcelFacts? = null
     private var screenshotJob: Job? = null
     private var kindWasChosen = false
+    // The name and date Wallet filled into a new parcel, so a better guess can replace them until the user changes them.
+    private var parcelGuess = ParcelGuess()
     private val _screenshotText = MutableStateFlow(ScreenshotTextStatus.NONE)
     val screenshotText: StateFlow<ScreenshotTextStatus> = _screenshotText.asStateFlow()
 
@@ -253,8 +256,8 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     val notifications: StateFlow<Boolean> = settings.notifications
     val mutedReturnReminders: StateFlow<Set<String>> = settings.mutedReturnReminders
 
-    private val _showDropOffSection = MutableStateFlow(false)
-    val showDropOffSection: StateFlow<Boolean> = _showDropOffSection.asStateFlow()
+    private val _showParcelSection = MutableStateFlow(false)
+    val showParcelSection: StateFlow<Boolean> = _showParcelSection.asStateFlow()
 
     /** Live flight results by [io.github.jsnjack.wallet.core.FlightRef.id]. */
     val flightChecks: StateFlow<Map<String, FlightCheck>> = wallet.flights.checks
@@ -375,18 +378,18 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     }
 
     /** Opens the parcel section when a batch of reminders is tapped. */
-    fun openDropOffSection() {
+    fun openParcelSection() {
         viewModelScope.launch {
             ready.first { it }
             query.value = ""
             resetTo(Screen.Grid)
             val schedule = ParcelReminders(LocalDateTime.now(zone), zone)
-            _showDropOffSection.value = store.cards.value.any(schedule::isPending)
+            _showParcelSection.value = store.cards.value.any(schedule::isPending)
         }
     }
 
-    fun dropOffSectionShown() {
-        _showDropOffSection.value = false
+    fun parcelSectionShown() {
+        _showParcelSection.value = false
     }
 
     /** Opens the scanner from the launcher shortcut. */
@@ -401,7 +404,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     private fun resetTo(screen: Screen) {
         dismissDuplicateReturn()
         clearScreenshotText()
-        _showDropOffSection.value = false
+        _showParcelSection.value = false
         draft.value = null
         clearQueue()
         dismissChoices()
@@ -642,7 +645,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     private fun present(next: CardDraft) {
         dismissDuplicateReturn()
         clearScreenshotText()
-        draft.value = next
+        draft.value = withParcelGuess(next)
         formKey.value++
     }
 
@@ -652,6 +655,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         screenshotSource = null
         screenshotFacts = null
         kindWasChosen = false
+        parcelGuess = ParcelGuess()
         _screenshotText.value = ScreenshotTextStatus.NONE
     }
 
@@ -673,29 +677,60 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 _screenshotText.value = ScreenshotTextStatus.UNAVAILABLE
                 return@launch
             }
-            val automatic = ParcelText.read(text)
-            screenshotFacts = automatic ?: ParcelText.read(text, explicit = true)
-            if (current.kind == CardKind.PARCEL_RETURN || (automatic != null && !kindWasChosen && current.kind == CardKind.LOYALTY)) {
-                draft.value = withScreenshotFacts(current.withKind(CardKind.PARCEL_RETURN))
+            val today = LocalDate.now(zone)
+            val automatic = ParcelText.read(text, today = today)
+            val facts = automatic ?: ParcelText.read(text, explicit = true, today = today)
+            screenshotFacts = facts
+            if (current.kind.parcel || (automatic != null && !kindWasChosen && current.kind == CardKind.LOYALTY)) {
+                // The email decides pick up or drop off, unless the user already chose.
+                val kind = when {
+                    current.kind.parcel && kindWasChosen -> current.kind
+                    facts?.pickup == true -> CardKind.PARCEL_PICKUP
+                    current.kind.parcel -> current.kind
+                    else -> CardKind.PARCEL_RETURN
+                }
+                draft.value = withScreenshotFacts(current.withKind(kind))
             }
             _screenshotText.value = if (screenshotFacts == null) ScreenshotTextStatus.NO_DETAILS else ScreenshotTextStatus.NONE
         }
     }
 
-    /** Applies recognized details when the user explicitly chooses Parcel return. */
+    /** Changes the kind; a parcel gets the details read from its screenshot, and another kind loses the parcel's guesses. */
     fun selectKind(kind: CardKind) {
         kindWasChosen = true
         updateDraft { current ->
             val selected = current.withKind(kind)
-            if (kind == CardKind.PARCEL_RETURN) withScreenshotFacts(selected) else selected
+            if (kind.parcel) withScreenshotFacts(selected) else withParcelGuess(selected)
         }
     }
 
-    private fun withScreenshotFacts(current: CardDraft): CardDraft {
-        if (screenshotSource?.code?.text != current.code) return current
-        return screenshotFacts?.fill(current) { shop ->
-            getApplication<Application>().getString(R.string.form_shop_return, shop)
-        } ?: current
+    /** The Parcel chip: pick up or drop off as the screenshot says, drop off when it says nothing. */
+    fun selectParcel() {
+        val current = draft.value ?: return
+        if (current.kind.parcel) return
+        selectKind(if (factsFor(current)?.pickup == true) CardKind.PARCEL_PICKUP else CardKind.PARCEL_RETURN)
+    }
+
+    /** Sets the parcel's carrier; a guessed name and pickup date follow it. */
+    fun setParcelCarrier(carrier: String) = updateDraft { withParcelGuess(it.copy(details = Parcels.withCarrier(it.details, carrier))) }
+
+    private fun factsFor(current: CardDraft): ParcelFacts? = screenshotFacts?.takeIf { screenshotSource?.code?.text == current.code }
+
+    private fun withScreenshotFacts(current: CardDraft): CardDraft = withParcelGuess(factsFor(current)?.fill(current) ?: current)
+
+    // A new parcel's name after the shop or carrier and, for a pickup, a date: so most parcels save with one tap.
+    private fun withParcelGuess(current: CardDraft): CardDraft {
+        if (current.editingId != null) return current
+        val facts = factsFor(current)
+        val guess = Parcels.guess(current.kind, facts?.shop, Parcels.carrier(current.details), facts?.deadline, LocalDate.now(zone), ::parcelName)
+        return current.withGuess(parcelGuess, guess).also { parcelGuess = guess }
+    }
+
+    private fun parcelName(kind: CardKind, source: String?): String {
+        val app = getApplication<Application>()
+        val pickup = kind == CardKind.PARCEL_PICKUP
+        return if (source != null) app.getString(if (pickup) R.string.form_shop_pickup else R.string.form_shop_return, source)
+        else app.getString(if (pickup) R.string.form_pickup_name else R.string.form_return_name)
     }
 
     private fun clearQueue() {
@@ -735,7 +770,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 if (draft.value == current && _stack.value.lastOrNull() == Screen.Form) duplicateReturn.value = saved
                 return@launch
             }
-            if (saved.expires != null || saved.event != null || saved.kind == CardKind.PARCEL_RETURN) permission.trySend(Unit)
+            if (saved.expires != null || saved.event != null || saved.kind.parcel) permission.trySend(Unit)
             val next = queue.removeFirstOrNull()
             queued.value = queue.size
             when {
@@ -797,15 +832,17 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         }
     }
 
-    /** Moves a spent card or a dropped-off parcel to the archive; the snackbar offers undo. */
+    /** Moves a spent card or a finished parcel to the archive; the snackbar offers undo. */
     fun markUsed(cardId: String) {
         val card = store.get(cardId) ?: return
+        val members = CardGroups.members(card, current.value)
         // The code screen may have opened at another ticket of the same show; it closes either way.
-        val group = CardGroups.members(card, current.value).map { it.id }.toSet() + cardId
+        // Other parcels at the same pickup point are still to fetch, so their screen stays open.
+        val group = if (card.kind == CardKind.PARCEL_PICKUP && members.any { it.id != cardId }) emptySet() else members.map { it.id }.toSet() + cardId
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             val marked = store.update(cardId, now) {
-                it.takeUnless { saved -> saved.kind == CardKind.PARCEL_RETURN && agenda.isArchived(saved, LocalDateTime.now(zone)) }?.copy(usedAt = now)
+                it.takeUnless { saved -> saved.kind.parcel && agenda.isArchived(saved, LocalDateTime.now(zone)) }?.copy(usedAt = now)
             } ?: return@launch
             _stack.value = _stack.value.filterNot { it is Screen.Code && it.cardId in group }
             events.send(UiEvent.MarkedUsed(marked))
@@ -821,7 +858,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     }
 
     private fun skipElapsedReturnReminder(card: Card) {
-        if (card.kind == CardKind.PARCEL_RETURN) {
+        if (card.kind.parcel) {
             val slot = ParcelReminders(LocalDateTime.now(zone), zone).elapsedSlot(card)
             settings.recordReturnReminderSlots(mapOf(card.id to slot))
         }

@@ -41,7 +41,7 @@ data class CardDraft(
 
     /** The code as it will be stored. */
     val cleanCode: String
-        get() = if (kind == CardKind.PARCEL_RETURN) code else CodeNumbers.clean(code, format, typed = codeTyped)
+        get() = if (kind.parcel) code else CodeNumbers.clean(code, format, typed = codeTyped)
 
     /** The first reason the draft cannot be saved, or null when it can. */
     fun problem(): DraftProblem? = when {
@@ -56,13 +56,16 @@ data class CardDraft(
     fun withCode(typed: String): CardDraft =
         copy(
             code = typed,
-            format = if (formatChosen || kind == CardKind.PARCEL_RETURN) format else CodeNumbers.guessFormat(typed),
+            format = if (formatChosen || kind.parcel) format else CodeNumbers.guessFormat(typed),
             codeTyped = true,
         )
 
-    /** Changes the kind and clears ticket or voucher fields when a code is saved as a parcel return. */
+    /**
+     * Changes the kind. A code that becomes a parcel loses its ticket or
+     * voucher fields; switching between pick up and drop off keeps them all.
+     */
     fun withKind(selected: CardKind): CardDraft {
-        if (selected == kind || selected != CardKind.PARCEL_RETURN) return copy(kind = selected)
+        if (selected == kind || !selected.parcel || kind.parcel) return copy(kind = selected)
         return copy(
             kind = selected,
             format = if (formatChosen) format else CodeFormat.QR,
@@ -84,7 +87,7 @@ data class CardDraft(
      * barcode says.
      */
     fun withTicket(facts: TicketFacts): CardDraft {
-        if (kind == CardKind.BOARDING_PASS || kind == CardKind.PARCEL_RETURN) return this
+        if (kind == CardKind.BOARDING_PASS || kind.parcel) return this
         return copy(
             name = name.ifBlank { facts.name.orEmpty() },
             kind = when {
@@ -99,6 +102,12 @@ data class CardDraft(
             details = details + facts.details.filter { new -> details.none { it.label.equals(new.label, ignoreCase = true) } },
         )
     }
+
+    /** The draft with [new] in place of each field that still holds the [old] guess. */
+    fun withGuess(old: ParcelGuess, new: ParcelGuess): CardDraft = copy(
+        name = if (name == old.name.orEmpty()) new.name.orEmpty() else name,
+        expires = if (expires == old.expires) new.expires else expires,
+    )
 
     /** The card to store; [id] and [now] are used for a new card. */
     fun toCard(id: String, now: Long): Card = Card(
@@ -121,7 +130,7 @@ data class CardDraft(
         details = details.map { Detail(it.label.trim(), it.value.trim()) }.filter { it.label.isNotEmpty() || it.value.isNotEmpty() },
         flight = flight,
         // An edited code or format can leave the second format unable to draw it.
-        altFormat = altFormat?.takeIf { kind != CardKind.PARCEL_RETURN && it != format && CodeMatrix.canEncode(cleanCode, it) },
+        altFormat = altFormat?.takeIf { !kind.parcel && it != format && CodeMatrix.canEncode(cleanCode, it) },
         validFrom = validFrom,
     )
 

@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         when (intent.action) {
             Shortcuts.ACTION_SHOW_CARD -> intent.getStringExtra(Shortcuts.EXTRA_CARD_ID)?.let(vm::openFromShortcut)
             Shortcuts.ACTION_SCAN -> vm.openScanFromShortcut()
-            ParcelNotifications.ACTION_OPEN -> vm.openDropOffSection()
+            ParcelNotifications.ACTION_OPEN -> vm.openParcelSection()
             Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                 ?.takeIf { it.scheme == SCHEME_CONTENT }
                 ?.let { vm.importFile(it, fromShare = true, nameHint = intent.getStringExtra(Intent.EXTRA_TEXT)) }

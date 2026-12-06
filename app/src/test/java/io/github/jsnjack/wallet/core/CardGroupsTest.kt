@@ -56,6 +56,20 @@ class CardGroupsTest {
     }
 
     @Test
+    fun parcelsAtOnePickupPointWithOneCarrierGroup() {
+        fun pickup(id: String, carrier: String, point: String, createdAt: Long) = card(id, CardKind.PARCEL_PICKUP, event = null, createdAt = createdAt)
+            .copy(details = Parcels.withCarrier(Parcels.withPickupPoint(emptyList(), point), carrier))
+        val first = pickup("first", "PostNL", "Primera Centrum", createdAt = 1)
+        val second = pickup("second", "postnl", "primera centrum ", createdAt = 2)
+        val otherPoint = pickup("other", "PostNL", "Bruna Station", createdAt = 3)
+        val noPoint = card("unknown", CardKind.PARCEL_PICKUP, event = null).copy(details = Parcels.withCarrier(emptyList(), "PostNL"))
+        val cards = listOf(second, otherPoint, first, noPoint)
+        assertEquals(listOf("first", "second"), CardGroups.members(second, cards).map { it.id })
+        assertEquals(mapOf("first" to 2), CardGroups.sizes(cards))
+        assertEquals(listOf("other", "first", "unknown"), CardGroups.collapse(cards).map { it.id })
+    }
+
+    @Test
     fun cardsWithoutAGroupStandAlone() {
         val voucherA = card("a", CardKind.VOUCHER, name = "Same")
         val voucherB = card("b", CardKind.VOUCHER, name = "Same")

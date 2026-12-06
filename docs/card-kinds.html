@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parcel pickup, and fewer kinds of card</title>
+  <link rel="stylesheet" href="bunk-present://assets/bunk-doc.css">
+  <script src="bunk-present://assets/bunk-doc.js" defer></script>
+  <style>
+    .phones {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+      gap: 1rem;
+      align-items: start;
+      margin-block: 1rem;
+    }
+    .phone {
+      --panel: color-mix(in srgb, var(--bunk-bg), var(--bunk-code-bg) 80%);
+      --tint: color-mix(in srgb, var(--bunk-accent) 22%, var(--panel));
+      box-sizing: border-box;
+      width: min(100%, 19rem);
+      min-height: 25rem;
+      padding: 0.9rem 0.65rem 0.7rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      border: 1px solid var(--bunk-border);
+      border-radius: 1.6rem;
+      background: var(--panel);
+      font: 0.8rem/1.3 system-ui, sans-serif;
+      overflow: hidden;
+    }
+    .phone .cap { font-size: 0.68rem; color: var(--bunk-muted); text-align: center; }
+    .phone h4 { margin: 0 0.3rem; font-size: 1.1rem; }
+    .phone .sec { margin: 0.25rem 0.3rem 0; font-size: 0.72rem; font-weight: 700; display: flex; justify-content: space-between; }
+    .phone .sec small { font-weight: 500; color: var(--bunk-muted); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
+    .tile {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      aspect-ratio: 1.6;
+      box-sizing: border-box;
+      padding: 0.4rem 0.5rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--bunk-border);
+      background: var(--tint);
+      font-weight: 650;
+      font-size: 0.72rem;
+    }
+    .tile:nth-child(2n) { background: var(--bunk-bg); }
+    .tile small { display: block; font-weight: 500; color: var(--bunk-muted); font-size: 0.62rem; }
+    .tile .mono {
+      position: absolute; z-index: -1; right: 0.1em; bottom: -0.3em;
+      font-size: 2.5rem; font-weight: 850; letter-spacing: -0.08em;
+      color: color-mix(in srgb, var(--bunk-accent) 30%, transparent);
+    }
+    .chip {
+      display: inline-block;
+      padding: 0.08rem 0.4rem;
+      border-radius: 1rem;
+      font-size: 0.6rem;
+      font-weight: 600;
+      border: 1px solid var(--bunk-border);
+      background: var(--bunk-bg);
+    }
+    .chip.warn { border-color: color-mix(in srgb, orange 60%, var(--bunk-border)); }
+    .tile .chip { position: absolute; left: 0.45rem; bottom: 0.4rem; }
+    .rail { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+    .rail div { padding: 0.35rem; border-radius: 0.6rem; background: var(--tint); font-size: 0.65rem; font-weight: 650; border: 1px solid var(--bunk-border); }
+    .nowbar { padding: 0.35rem 0.7rem; border-radius: 1.2rem; background: var(--bunk-bg); border: 1px solid var(--bunk-border); font-size: 0.7rem; }
+    .bar { display: flex; justify-content: space-between; padding: 0.35rem 0.5rem; border-radius: 1.2rem; background: var(--bunk-bg); border: 1px solid var(--bunk-border); font-size: 0.7rem; }
+    .spacer { flex: 1; }
+    .field { padding: 0.35rem 0.55rem; border-radius: 0.6rem; border: 1px solid var(--bunk-border); background: var(--bunk-bg); }
+    .field small { display: block; font-size: 0.6rem; color: var(--bunk-muted); }
+    .field.empty { color: var(--bunk-muted); }
+    .seg { display: flex; border: 1px solid var(--bunk-border); border-radius: 1rem; overflow: hidden; font-size: 0.72rem; }
+    .seg span { flex: 1; text-align: center; padding: 0.3rem; }
+    .seg span.on { background: var(--bunk-accent); color: var(--bunk-bg); font-weight: 700; }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+    .chips .chip { font-size: 0.66rem; padding: 0.15rem 0.5rem; }
+    .chips .chip.on { background: var(--bunk-accent); color: var(--bunk-bg); border-color: var(--bunk-accent); }
+    .chips .chip.add { border-style: dashed; color: var(--bunk-muted); }
+    .qr {
+      align-self: center;
+      width: 6.5rem; height: 6.5rem;
+      border-radius: 0.4rem;
+      background:
+        repeating-linear-gradient(90deg, var(--bunk-fg) 0 6px, transparent 6px 11px),
+        repeating-linear-gradient(0deg, var(--bunk-fg) 0 5px, transparent 5px 12px);
+      background-blend-mode: multiply;
+      outline: 0.6rem solid #fff;
+      opacity: 0.85;
+    }
+    .pin { text-align: center; font-size: 1.35rem; font-weight: 750; letter-spacing: 0.18em; }
+    .meta { text-align: center; color: var(--bunk-muted); font-size: 0.68rem; }
+    .toggle { display: flex; justify-content: space-between; padding: 0.35rem 0.55rem; border-radius: 0.6rem; background: var(--bunk-bg); border: 1px solid var(--bunk-border); }
+    .toggle b { color: var(--bunk-accent); }
+    .note {
+      padding: 0.5rem 0.6rem; border-radius: 0.9rem; background: var(--bunk-bg); border: 1px solid var(--bunk-border);
+    }
+    .note small { display: block; color: var(--bunk-muted); font-size: 0.62rem; }
+    .email { padding: 0.55rem; border-radius: 0.6rem; background: var(--bunk-bg); border: 1px solid var(--bunk-border); font-size: 0.68rem; }
+    .email mark { background: color-mix(in srgb, var(--bunk-accent) 28%, transparent); color: inherit; border-radius: 0.2rem; padding: 0 0.1rem; }
+    .kinds { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-block: 0.5rem; }
+    .kinds span { padding: 0.25rem 0.7rem; border-radius: 1rem; border: 1px solid var(--bunk-border); background: var(--bunk-code-bg); font-size: 0.85rem; }
+    .kinds span.on { background: var(--bunk-accent); color: var(--bunk-bg); border-color: var(--bunk-accent); }
+    .kinds span.new { border-style: dashed; }
+    .lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.6rem; margin-block: 0.8rem; }
+    .lane { padding: 0.7rem 0.8rem; border: 1px solid var(--bunk-border); border-radius: 0.8rem; background: var(--bunk-code-bg); }
+    .lane h4 { margin: 0 0 0.2rem; }
+    .lane p { margin: 0.2rem 0; font-size: 0.88rem; }
+    .lane .from { color: var(--bunk-muted); font-size: 0.8rem; }
+    td.y { text-align: center; }
+    .choose { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.8rem; }
+  </style>
+</head>
+<body>
+<article id="bunk-doc">
+
+<h1 id="top">Parcel pickup, and fewer kinds of card</h1>
+
+<p>Add parcel pickup as the other half of one <b>Parcel</b> kind, with a
+<b>Pick up | Drop off</b> switch, so pickups get the same top section,
+deadline and repeating reminders as returns. Then cut the form's kinds from
+eight to four, one per way a code is used: <b>Card</b> (keep it),
+<b>Voucher</b> (spend it), <b>Ticket</b> (use it on a date) and <b>Parcel</b>
+(go and do it). Most cards never meet the choice, because scanning, PDFs,
+boarding passes and email screenshots already set the kind; when you do
+choose, four clear words beat nine look-alikes.</p>
+
+<div class="bunk-callout important">
+  <p class="bunk-callout-title">Decided 2026-12-06</p>
+  <p>Option B, four kinds. Pickups remind every day at 09:00 until picked
+  up, with "Last day" on the pickup date. Parcel pickups shipped first;
+  the four-kind picker is next.</p>
+</div>
+
+<div class="bunk-callout tip">
+  <p class="bunk-callout-title">Recommendation: option B, in two PRs</p>
+  <p>First PR: parcel pickup, which turns the "Parcel return" chip into
+  "Parcel" with Pick up | Drop off. Second PR: the four-kind picker. Each
+  ships and reverts on its own. Option C is your three-kind idea; it differs
+  from B only in where vouchers go.</p>
+</div>
+
+<nav class="bunk-toc"></nav>
+
+<h2 id="pickup">Parcel pickup</h2>
+
+<p>A carrier emails a QR code (sometimes also a short code to type into a
+locker) when a parcel is ready at a pickup point or locker. You share a
+screenshot of the email to Wallet, check the form and save. The parcel then
+sits in the <b>Parcels</b> section at the top of the grid, where drop-offs
+are today, until you mark it picked up or the pickup date passes.</p>
+
+<div class="bunk-steps">
+<section data-title="1 · Share the email">
+<div class="phones">
+  <div class="phone">
+    <div class="cap">Gmail → Share screenshot → Wallet</div>
+    <div class="email">
+      <b>PostNL</b><br>
+      Je pakket van <mark>Zalando</mark> <mark>ligt klaar</mark> bij
+      <mark>Primera Centrum, Kerkstraat 12, Utrecht</mark>.<br><br>
+      <mark>Ophalen vóór 11 december</mark>. Neem een geldig
+      identiteitsbewijs mee.<br><br>
+      <div class="qr" style="width:4.5rem;height:4.5rem;outline-width:0.4rem"></div><br>
+      <mark>Afhaalcode: 482913</mark>
+    </div>
+    <div class="cap">Highlighted: what Wallet reads on the phone</div>
+  </div>
+  <div>
+    <p>Wallet reads the QR code and, with the same on-device text model the
+    returns use, the words around it:</p>
+    <ul>
+      <li>Pickup wording ("ligt klaar", "afhalen", "ophalen", "ready for
+      pickup", "collect", "Abholcode") picks <b>Parcel · Pick up</b>; return
+      wording keeps <b>Parcel · Drop off</b>.</li>
+      <li>The shop or sender becomes the name, the carrier fills the carrier
+      chip, a "pick up before" date fills <b>Pick up by</b>.</li>
+      <li>The pickup point's name and address go into Venue and Address, so
+      the code screen gets the Map button that tickets already have.</li>
+      <li>A separate short code ("Afhaalcode", "PIN", "pickup code") is
+      stored as the card's PIN and shown in large digits for a locker
+      keypad.</li>
+    </ul>
+    <p>Whatever the text does not say stays blank. The same entry points as
+    returns work: share sheet, ＋ → screenshot, and ⋯ → <b>Add parcel</b>
+    (today "Add parcel return").</p>
+  </div>
+</div>
+</section>
+
+<section data-title="2 · Check the form">
+<div class="phones">
+  <div class="phone">
+    <div class="cap">New card</div>
+    <div class="kinds" style="margin:0">
+      <span style="font-size:0.66rem">Card</span><span style="font-size:0.66rem">Voucher</span><span style="font-size:0.66rem">Ticket</span><span class="on" style="font-size:0.66rem">Parcel</span>
+    </div>
+    <div class="seg"><span class="on">Pick up</span><span>Drop off</span></div>
+    <div class="field"><small>Name</small>Zalando</div>
+    <div class="chips"><span class="chip on">PostNL</span><span class="chip">DHL</span><span class="chip">UPS</span><span class="chip">DPD</span><span class="chip">GLS</span><span class="chip">Mondial Relay</span></div>
+    <div class="field"><small>Pick up by</small>Fri 11 Dec</div>
+    <div class="field"><small>Pickup point</small>Primera Centrum, Kerkstraat 12, Utrecht</div>
+    <div class="field"><small>Locker or counter code</small>482913</div>
+    <div class="field"><small>Pickup code · QR</small>3SABCD1234567</div>
+    <div class="spacer"></div>
+    <div class="bar"><span>Cancel</span><b>Save</b></div>
+  </div>
+  <div>
+    <p>The kind row moves to the top of the form, because it decides every
+    field below it. Parcel shows only what a parcel needs:</p>
+    <ul>
+      <li><b>Pick up | Drop off</b> switches the labels ("Pick up by" or
+      "Drop off by", "Pickup point" or "Drop-off instructions") and the
+      reminder rhythm; the fields you filled stay.</li>
+      <li>An empty <b>Pick up by</b> offers three quick chips, <span class="chip">in 3 days</span>
+      <span class="chip">in 7 days</span> <span class="chip">in 14 days</span>,
+      the hold periods carriers publish (<a href="#holds">table below</a>).
+      Leaving it blank is fine.</li>
+      <li>No note or favourite switch, as for returns now.</li>
+    </ul>
+    <p>Saving opens the code screen, as for any new card. Sharing the same
+    code again points to the saved parcel instead of making a copy.</p>
+  </div>
+</div>
+</section>
+
+<section data-title="3 · Find it on top">
+<div class="phones">
+  <div class="phone">
+    <h4>Wallet</h4>
+    <div class="sec">Parcels <small>3</small></div>
+    <div class="grid2">
+      <div class="tile">Zalando<small>Pick up · PostNL</small><span class="chip warn">by Fri</span><span class="mono">Z</span></div>
+      <div class="tile">Amazon<small>Pick up · Locker</small><span class="chip warn">today</span><span class="mono">A</span></div>
+      <div class="tile">Decathlon<small>Drop off · DHL</small><span class="chip">by 18 Dec</span><span class="mono">D</span></div>
+    </div>
+    <div class="sec">All cards</div>
+    <div class="grid2">
+      <div class="tile">HEMA<span class="mono">H</span></div>
+      <div class="tile">IKEA Family<span class="mono">IK</span></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="nowbar">✈ Departs tomorrow · KL 1691</div>
+    <div class="rail"><div>Kruidvat</div><div>Jumbo</div><div>Albert Heijn</div></div>
+    <div class="bar"><span>⋯</span><span>Search</span><span>＋</span></div>
+  </div>
+  <div>
+    <p>"Parcel drop-off" becomes <b>Parcels</b>. Pickups and drop-offs share
+    it, nearest date first, undated last, because the question is the same:
+    which errand is due soonest.</p>
+    <ul>
+      <li>The tile's second line says the direction and carrier
+      ("Pick up · PostNL"), so a glance tells you whether to bring a box or
+      fetch one.</li>
+      <li>The date chip turns amber on the last two days.</li>
+      <li>Two pickups for the same carrier at the same point become one tile,
+      "2 parcels", and the code screen swipes between their codes, as it
+      does for tickets to one show. Marking one picked up shows the next.</li>
+      <li>Parcels stay out of favourites, shortcuts, widgets and Up next, as
+      returns do now.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section data-title="4 · At the counter">
+<div class="phones">
+  <div class="phone">
+    <div class="cap">Swipe down to close · Full brightness</div>
+    <h4>Zalando</h4>
+    <div class="meta" style="text-align:left;margin-left:0.3rem">Pick up · PostNL · Primera Centrum</div>
+    <div style="height:0.6rem"></div>
+    <div class="qr"></div>
+    <div style="height:0.6rem"></div>
+    <div class="pin">482 913</div>
+    <div class="meta">Pick up by Fri 11 Dec · waiting 2 days</div>
+    <div class="meta">Bring your ID</div>
+    <div class="toggle"><span>Remind me every day</span><b>On</b></div>
+    <div class="spacer"></div>
+    <div class="bar"><span>Map</span><b>Mark picked up</b><span>Done</span></div>
+  </div>
+  <div>
+    <p>The code screen is the drop-off screen with pickup words:</p>
+    <ul>
+      <li>The locker or counter code sits under the QR in large, grouped
+      digits, because a locker keypad needs it typed and a counter clerk
+      may read it out.</li>
+      <li>"Bring your ID" appears only when the email says so. PostNL
+      requires a valid ID at the counter.</li>
+      <li><b>Map</b> opens the pickup point in Google Maps through the same
+      search link tickets use.</li>
+      <li><b>Mark picked up</b> moves the parcel to the Archive with an Undo
+      toast, ends its reminders and clears its notification.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section data-title="5 · Reminders">
+<div class="phones">
+  <div class="phone">
+    <div class="cap">Lock screen, 09:00</div>
+    <div class="note"><small>Wallet · now</small><b>Parcel waiting · last day</b><br>Zalando at PostNL, Primera Centrum. Tap to show the code.</div>
+    <div class="note"><small>Wallet · now</small><b>3 parcels</b><br>2 to pick up, 1 to drop off. Zalando's pickup ends today.</div>
+    <div class="spacer"></div>
+    <div class="cap">Several due the same morning share one notification</div>
+  </div>
+  <div>
+    <p>Pickups hold for 3 to 14 days, against weeks for most returns, so
+    they remind more often:</p>
+    <table>
+      <thead><tr><th></th><th>Drop off (today)</th><th>Pick up (proposed)</th></tr></thead>
+      <tbody>
+        <tr><td>Repeat</td><td>Every 3rd day, 09:00</td><td>Every day, 09:00</td></tr>
+        <tr><td>Day before the date</td><td>"Due tomorrow"</td><td>"Due tomorrow"</td></tr>
+        <tr><td>On the date</td><td>Covered by repeat</td><td>"Last day"</td></tr>
+        <tr><td>Stops when</td><td colspan="2">Marked done, deleted, date passed, or muted with the switch</td></tr>
+        <tr><td>Tap opens</td><td colspan="2">The parcel's code; several parcels open the Parcels section</td></tr>
+      </tbody>
+    </table>
+    <p>A daily nag for a 3-day locker is 3 notifications; for a 7-day
+    counter it is up to 7, which the switch can mute. The cadence is a
+    question at the end.</p>
+  </div>
+</div>
+</section>
+
+<section data-title="6 · Archive">
+<div class="phones">
+  <div class="phone">
+    <h4>Archive</h4>
+    <div class="chips"><span class="chip">All</span><span class="chip">Vouchers</span><span class="chip">Tickets</span><span class="chip on">Parcels</span></div>
+    <div class="sec">December</div>
+    <div class="field">Zalando<small>Picked up 9 Dec · PostNL</small></div>
+    <div class="field">Decathlon<small>Dropped off 4 Dec · DHL</small></div>
+    <div class="field">Amazon<small>Pickup ended 2 Dec · not picked up</small></div>
+    <div class="spacer"></div>
+  </div>
+  <div>
+    <p>The Archive's "Returns" filter becomes <b>Parcels</b>. Each row says
+    what happened: picked up, dropped off, or the date passed. A missed
+    pickup stays visible so you can chase the refund.</p>
+  </div>
+</div>
+</section>
+</div>
+
+<h3 id="holds">How long carriers hold a parcel</h3>
+
+<p>Published hold periods cluster at 3, 7 and 14 days, which is where the
+quick chips come from. Sources disagree in places, so the email's own date
+always wins.</p>
+
+<table class="bunk-sort">
+  <thead><tr><th>Where</th><th>Hold period</th><th>Source</th></tr></thead>
+  <tbody>
+    <tr><td>Amazon Locker</td><td>3 calendar days</td><td><a href="https://www.aboutamazon.co.uk/news/operations/how-to-use-amazon-locker">Amazon</a></td></tr>
+    <tr><td>Budbee box</td><td>3 days, plus 3 on request</td><td>third-party guide, via search</td></tr>
+    <tr><td>PostNL point</td><td>1 week (one PostNL page says 5 days)</td><td><a href="https://www.postnl.nl/klantenservice/pakket-ophalen-bij-postnl-punt/">PostNL</a></td></tr>
+    <tr><td>DHL ServicePoint (NL)</td><td>7 working days (one tracker says 5)</td><td><a href="https://www.mobiel.nl/vragen-en-contact/ontvangen-afhalen/kan-ik-mijn-bestelling-bij-jullie-ophalen/afhalen-bij-een-dhl-afhaalpunt">Mobiel.nl</a>, not DHL</td></tr>
+    <tr><td>Vinted Go (formerly Homerr)</td><td>14 days, from the older Homerr FAQ</td><td><a href="https://en.homerr.com/faq">Homerr</a></td></tr>
+  </tbody>
+</table>
+
+<h3 id="pickup-storage">How pickup fits the code</h3>
+
+<ul>
+  <li>A new stored kind, <code>PARCEL_PICKUP</code>, beside
+  <code>PARCEL_RETURN</code>. The database and export format store the kind
+  as text and read an unknown value as <code>OTHER</code>, so no column or
+  format version changes, and an older build importing a pickup shows it as
+  a plain card.</li>
+  <li>Pick up by is <code>expires</code>, carrier and pickup point are
+  details (Carrier, Venue, Address), the locker code is <code>pin</code>.</li>
+  <li><code>ParcelReturns</code> becomes <code>Parcels</code>;
+  <code>ReturnReminders</code> takes the interval from the direction (1 or
+  3 days); <code>ReturnText</code> learns pickup wording and carrier pickup
+  templates. <code>CardGroups</code> gains a key for pickups with the same
+  carrier and pickup point.</li>
+  <li>To tune detection I need two or three real pickup email screenshots
+  (PostNL, DHL, Amazon Locker), as the four return screenshots did for
+  returns.</li>
+</ul>
+
+<h2 id="today">The eight kinds today</h2>
+
+<p>Each kind changes which form fields show and a few behaviours. Read
+across the rows: several kinds differ only in which fields are open by
+default, and every one of those fields already shows on any kind once it
+has a value.</p>
+
+<table class="bunk-sort bunk-filter">
+  <thead>
+    <tr><th>Kind</th><th>Extra form fields</th><th>Where it lives</th><th>Mark as used</th><th>Groups</th><th>Leaves the grid</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Loyalty card</td><td>none</td><td>Grid, favourites, shortcuts</td><td class="y">–</td><td class="y">–</td><td>never</td></tr>
+    <tr><td>Membership</td><td>valid from, expires</td><td>Grid, favourites, shortcuts; Coming up near its end date</td><td class="y">–</td><td class="y">–</td><td>after expiry</td></tr>
+    <tr><td>Other</td><td>details</td><td>Grid, favourites, shortcuts</td><td class="y">–</td><td class="y">–</td><td>after expiry, if set</td></tr>
+    <tr><td>Voucher</td><td>valid from, expires, PIN</td><td>Grid; Coming up near its dates</td><td class="y">✓</td><td class="y">–</td><td>used or expired</td></tr>
+    <tr><td>Gift card</td><td>valid from, expires, PIN, balance</td><td>Grid; Coming up near its dates</td><td class="y">✓</td><td class="y">–</td><td>used or expired</td></tr>
+    <tr><td>Ticket</td><td>event date and time, valid from, details</td><td>Coming up; Up next on the day</td><td class="y">✓</td><td>same show</td><td>day after the event</td></tr>
+    <tr><td>Boarding pass</td><td>flight, event date, details</td><td>Coming up; Up next before departure; live flight info</td><td class="y">–</td><td>same flight</td><td>after landing</td></tr>
+    <tr><td>Parcel return</td><td>carrier, drop off by, instructions (no note, no favourite)</td><td>Parcels section on top; reminders every 3 days</td><td class="y">✓</td><td class="y">–</td><td>dropped off or date passed</td></tr>
+  </tbody>
+</table>
+
+<p>The real differences are four ways of using a code:</p>
+
+<div class="lanes">
+  <div class="lane"><h4>Keep it</h4><p>Show it again and again.</p><p class="from">Loyalty, Membership, Other</p></div>
+  <div class="lane"><h4>Spend it</h4><p>Use it once or until the balance runs out, often between two dates.</p><p class="from">Voucher, Gift card</p></div>
+  <div class="lane"><h4>Use it on a date</h4><p>An appointment: a show or a flight at a set time.</p><p class="from">Ticket, Boarding pass</p></div>
+  <div class="lane"><h4>Go and do it</h4><p>An errand with a deadline that Wallet nags you about.</p><p class="from">Parcel return, Parcel pickup</p></div>
+</div>
+
+<p>Most cards get their kind without a tap: <code>Bcbp</code> makes a
+boarding pass, <code>TicketText</code> and <code>.pkpass</code> make tickets
+and vouchers, dates in the text turn a loyalty card into a voucher, and
+<code>ReturnText</code> spots returns. You pick by hand when you type a
+number, scan a code with no text around it, or correct a guess.</p>
+
+<h2 id="options">Options</h2>
+
+<div class="bunk-tabs">
+<section data-title="A · Add a ninth kind">
+<h3 id="option-a">A · Add "Parcel pickup" as a ninth kind</h3>
+<div class="kinds">
+  <span class="on">Loyalty card</span><span>Parcel return</span><span class="new">Parcel pickup</span><span>Membership</span><span>Voucher</span><span>Gift card</span><span>Ticket</span><span>Boarding pass</span><span>Other</span>
+</div>
+<p>Pickup ships exactly as described above, as its own chip. Nothing else
+changes.</p>
+<ul>
+  <li><span class="bunk-badge good">Good</span> Smallest change; no existing card or behaviour moves.</li>
+  <li><span class="bunk-badge bad">Bad</span> Nine chips wrap over several lines. Loyalty, Membership and Other look like three choices but behave almost the same; so do Voucher and Gift card.</li>
+  <li><span class="bunk-badge warn">Effort</span> Medium: the pickup work only.</li>
+</ul>
+</section>
+
+<section data-title="B · Four kinds (recommended)">
+<h3 id="option-b">B · Four kinds: Card, Voucher, Ticket, Parcel</h3>
+<div class="kinds">
+  <span class="on">Card</span><span>Voucher</span><span>Ticket</span><span>Parcel</span>
+</div>
+<p>One chip per way of using a code. Each kind has its own place in the app
+and its own reminder rule, so the choice explains itself:</p>
+<table>
+  <thead><tr><th>Kind</th><th>Covers</th><th>Lives in</th><th>Reminds</th><th>Optional fields (＋ chips)</th></tr></thead>
+  <tbody>
+    <tr><td><b>Card</b></td><td>loyalty, membership, library, anything else</td><td>Grid, favourites, shortcuts</td><td>day before an end date</td><td>＋ Start date, ＋ End date, ＋ Details</td></tr>
+    <tr><td><b>Voucher</b></td><td>vouchers, gift cards, discount codes</td><td>Grid; Coming up near its dates</td><td>day before the end date</td><td>＋ Start date, ＋ PIN, ＋ Balance</td></tr>
+    <tr><td><b>Ticket</b></td><td>events, flights (recognised from the barcode)</td><td>Coming up; Up next on the day</td><td>on the day; flight alerts</td><td>＋ Flight, ＋ Details</td></tr>
+    <tr><td><b>Parcel</b></td><td>pickups and drop-offs</td><td>Parcels on top</td><td>every day or 3rd day until done</td><td>＋ Pickup point, ＋ Locker code</td></tr>
+  </tbody>
+</table>
+<div class="phones">
+  <div class="phone" style="min-height:auto">
+    <div class="cap">Card form</div>
+    <div class="kinds" style="margin:0"><span class="on" style="font-size:0.66rem">Card</span><span style="font-size:0.66rem">Voucher</span><span style="font-size:0.66rem">Ticket</span><span style="font-size:0.66rem">Parcel</span></div>
+    <div class="field"><small>Name</small>Albert Heijn</div>
+    <div class="field"><small>Number · EAN-13</small>2620000123456</div>
+    <div class="chips"><span class="chip add">＋ Start date</span><span class="chip add">＋ End date</span><span class="chip add">＋ Details</span><span class="chip add">＋ Note</span></div>
+    <div class="toggle"><span>Favourite</span><b>Off</b></div>
+  </div>
+  <div class="phone" style="min-height:auto">
+    <div class="cap">Voucher form</div>
+    <div class="kinds" style="margin:0"><span style="font-size:0.66rem">Card</span><span class="on" style="font-size:0.66rem">Voucher</span><span style="font-size:0.66rem">Ticket</span><span style="font-size:0.66rem">Parcel</span></div>
+    <div class="field"><small>Name</small>Bol.com gift card</div>
+    <div class="field"><small>Valid until</small>31 Dec 2027</div>
+    <div class="field"><small>Balance</small>€ 25,00</div>
+    <div class="chips"><span class="chip add">＋ Start date</span><span class="chip add">＋ PIN</span><span class="chip add">＋ Note</span></div>
+  </div>
+</div>
+<ul>
+  <li><span class="bunk-badge good">Good</span> Four short chips should fit one row. Each word names something you hold, and each maps to one place and one reminder rule, so there is nothing to learn.</li>
+  <li><span class="bunk-badge good">Good</span> Optional fields hide behind ＋ chips, so a loyalty card's form is name, number, colour and save.</li>
+  <li><span class="bunk-badge good">Good</span> A boarding pass stays automatic: a Ticket whose barcode is a boarding pass gets the plane, grouping and live flight info, as now. "＋ Flight" covers typing one in.</li>
+  <li><span class="bunk-badge warn">Trade-off</span> "Membership" and "Gift card" disappear as words. A gift card is a Voucher with a balance; a membership is a Card with an end date.</li>
+  <li><span class="bunk-badge warn">Effort</span> Medium after the pickup PR: form, archive filters, <code>.pkpass</code> mapping and the kind checks in code screen and agenda.</li>
+</ul>
+</section>
+
+<section data-title="C · Three kinds (your idea)">
+<h3 id="option-c">C · Three kinds: Card, Ticket, Parcel</h3>
+<div class="kinds">
+  <span class="on">Card</span><span>Ticket</span><span>Parcel</span>
+</div>
+<p>As B, but vouchers and gift cards are Cards with a "Use once" switch and
+optional dates, PIN and balance: a plain code, with times or a time
+range.</p>
+<div class="phones">
+  <div class="phone" style="min-height:auto">
+    <div class="cap">Card form, a voucher</div>
+    <div class="kinds" style="margin:0"><span class="on" style="font-size:0.66rem">Card</span><span style="font-size:0.66rem">Ticket</span><span style="font-size:0.66rem">Parcel</span></div>
+    <div class="field"><small>Name</small>Bol.com gift card</div>
+    <div class="field"><small>Valid until</small>31 Dec 2027</div>
+    <div class="field"><small>Balance</small>€ 25,00</div>
+    <div class="toggle"><span>Use once · Mark as used, then Archive</span><b>On</b></div>
+    <div class="chips"><span class="chip add">＋ Start date</span><span class="chip add">＋ PIN</span><span class="chip add">＋ Note</span></div>
+  </div>
+</div>
+<ul>
+  <li><span class="bunk-badge good">Good</span> Fewest choices. Matches how you described it: plain code, ticket, parcel.</li>
+  <li><span class="bunk-badge bad">Bad</span> A voucher needs a switch lower in the form instead of one chip at the top. When the import misses a voucher, you have to know the switch exists to get "Mark as used".</li>
+  <li><span class="bunk-badge warn">Trade-off</span> The Card form carries every optional field (dates, PIN, balance, use once, details, note), so its ＋ row is longer.</li>
+  <li><span class="bunk-badge warn">Effort</span> As B, plus the switch.</li>
+</ul>
+</section>
+
+<section data-title="D · No kinds, ask when">
+<h3 id="option-d">D · No kinds: ask "When do you use it?"</h3>
+<div class="kinds">
+  <span class="on">Any time</span><span>On a date</span><span>Between dates</span><span>Until I've done it</span>
+</div>
+<p>The form asks one timing question and Wallet derives placement and
+reminders from it. A carrier chip or flight number then adds the parcel or
+flight extras.</p>
+<ul>
+  <li><span class="bunk-badge good">Good</span> One rule for everything; the cleanest model inside the code.</li>
+  <li><span class="bunk-badge bad">Bad</span> People think "it's a parcel", not "it's until I've done it". Pick up versus drop off, carrier, flight and balance still need their own words, so the nouns come back as second-level choices.</li>
+  <li><span class="bunk-badge bad">Bad</span> Labels everywhere else (tile line, archive filter, notifications) still need a noun.</li>
+  <li><span class="bunk-badge warn">Effort</span> Large: new form and new rules for every surface.</li>
+</ul>
+<p>D's idea still helps under B or C: the code should decide behaviour from
+the fields (has an end date, has an event, has a balance) and use the kind
+only for the form and the section.</p>
+</section>
+</div>
+
+<h3 id="compare">Side by side</h3>
+
+<table class="bunk-sort">
+  <thead><tr><th>Task</th><th>A · 9 kinds</th><th>B · 4 kinds</th><th>C · 3 kinds</th><th>D · when</th></tr></thead>
+  <tbody>
+    <tr><td>Chips in the picker</td><td>9</td><td>4</td><td>3</td><td>4</td></tr>
+    <tr><td>Scan a loyalty card</td><td>save</td><td>save</td><td>save</td><td>save</td></tr>
+    <tr><td>Voucher the import missed</td><td>tap Voucher</td><td>tap Voucher</td><td>find "Use once"</td><td>tap Between dates</td></tr>
+    <tr><td>Gift card with balance</td><td>tap Gift card</td><td>Voucher, ＋ Balance</td><td>＋ Balance, Use once</td><td>Between dates, ＋ Balance</td></tr>
+    <tr><td>Pickup from email</td><td>share, save</td><td>share, save</td><td>share, save</td><td>share, save</td></tr>
+    <tr><td>Pickup the reader missed</td><td>tap Parcel pickup</td><td>tap Parcel</td><td>tap Parcel</td><td>tap Until done, then carrier</td></tr>
+    <tr><td>Boarding pass</td><td>automatic</td><td>automatic</td><td>automatic</td><td>automatic</td></tr>
+    <tr><td>Stored cards change</td><td>no</td><td>no, old kinds map to new</td><td>no, old kinds map to new</td><td>no, old kinds map</td></tr>
+    <tr><td>Effort after pickup</td><td>none</td><td>medium</td><td>medium</td><td>large</td></tr>
+  </tbody>
+</table>
+
+<p>No option rewrites stored cards. The database keeps each card's old
+kind; the app reads Loyalty, Membership and Other as Card, Voucher and Gift
+card as Voucher, and Boarding pass as Ticket. New cards save the new kind.
+Export files from older versions keep importing, and the database rule
+"upgrades only add columns" still holds.</p>
+
+<h2 id="plan">Plan for B</h2>
+
+<ol>
+  <li><b>PR 1, "Add parcel pickups".</b> <code>PARCEL_PICKUP</code>, the
+  Parcel chip with Pick up | Drop off, pickup wording in
+  <code>ReturnText</code>, Venue/Address and locker code, daily reminders,
+  "Parcels" section and archive filter, grouping at one pickup point. Tested
+  on the phone with real pickup emails.</li>
+  <li><b>PR 2, "Show four kinds of card".</b> Kind row at the top of the
+  form, ＋ chips for optional fields, old kinds read as their new group,
+  kind checks in <code>CodeScreen</code>, <code>Agenda</code>,
+  <code>ArchiveScreen</code> and <code>Pkpass</code> moved to fields where
+  they can be. Reverting it brings the old picker back without touching
+  stored cards.</li>
+</ol>
+
+<div class="choose">
+  <button data-bunk-reply="Go with option B: four kinds (Card, Voucher, Ticket, Parcel), pickup first.">Choose B</button>
+  <button data-bunk-reply="Go with option C: three kinds (Card, Ticket, Parcel), pickup first.">Choose C</button>
+  <button data-bunk-reply="Go with option A: only add Parcel pickup as a ninth kind for now.">Choose A</button>
+  <button data-bunk-reply="Go with option D: replace kinds with a 'When do you use it?' question.">Choose D</button>
+</div>
+
+</article>
+</body>
+</html>

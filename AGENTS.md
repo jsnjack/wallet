@@ -8,9 +8,9 @@
 ## Overview
 
 `wallet` is an Android app (Kotlin, Jetpack Compose, personal sideload) for
-loyalty cards, vouchers, gift cards, tickets and boarding passes. Cards live
-in a local SQLite database and open in one tap, with full brightness one
-more tap away; the phone's Google backup keeps a copy. Time-based rules
+loyalty cards, vouchers, gift cards, tickets, boarding passes and parcels.
+Cards live in a local SQLite database and open in one tap, with full
+brightness one more tap away; the phone's Google backup keeps a copy. Time-based rules
 archive used and past cards and surface the card needed next in the grid,
 a notification, two widgets and a Quick Settings tile. It is built for a
 Galaxy A56 on One UI 9 (Android 17). The design, decisions and plan are in
@@ -30,18 +30,20 @@ app/src/main/java/io/github/jsnjack/wallet/
     Pkpass.kt               Apple Wallet .pkpass zip → CardDraft
     Airports.kt             IATA code → city table parsing
     Agenda.kt               Archive, retention, "Up next", reminders, next change
-    CardGroups.kt           Passes for one flight and tickets for one show: one tile, swipe between them
+    CardGroups.kt           One flight's passes, one show's tickets, one pickup point's parcels: one tile, swipe
     CodeNumbers.kt          GS1 check digits, format guess for typed numbers, display grouping
     CodeMatrix.kt           ZXing: code → BitMatrix with no quiet zone
     CardLooks.kt            Text contrast, palette, colour for a name, monograms, hex
     Brands.kt               Bundled shop list for name suggestions and colours
     CardList.kt             CardOrder (A–Z or most used), search, favourites, quick access (favourites then most used)
     CardVersions.kt         "Last changed" times on save, edit and delete; which imported copies are newer
-    CodeChoice.kt           One code per text when a file repeats it (a ticket's QR and barcode), square codes first;
-                            the other format becomes Card.altFormat
+    CodeChoice.kt           One code per text, square codes first; the other format is altFormat
     TicketText.kt           E-ticket text (English, Dutch) → event name, date and time, door details, venue and address
-    CardPlace.kt            A card's venue, address or coordinates as one maps search
+    CardPlace.kt            A card's venue, address or coordinates as a maps search
     CardDates.kt            "Coming up" cards and the date chip: event ahead, start or end within 30 days
+    Parcels.kt              Pickup and return details; guessed name and pickup date
+    ParcelText.kt           Parcel email text → pickup or return, shop, carrier, date, place, PIN
+    ParcelReminders.kt      Repeats: daily for pickups, every 3rd day for returns
     LiveFlight.kt           FlightRef (one flight on one day), LiveFlight, FlightCheck
     FlightStats.kt          flightstats.com flight tracker JSON → LiveFlight
     FlightLookups.kt        When to look a flight up, changes worth an alert
@@ -68,7 +70,7 @@ app/src/main/java/io/github/jsnjack/wallet/
   surface/
     Surfaces.kt             Refresh of everything outside the app; AgendaWorker runs it at the next change
     Notifier.kt             "Today" ongoing notification (Live Update on 36.1+, flight progress bar on 36+),
-                            expiry reminders, flight change alerts
+                            expiry reminders, flight change alerts (ParcelNotifications.kt: parcels)
     Widgets.kt              RemoteViews widgets: Up next (4×1) and Favourite cards (4×2)
     WalletTileService.kt    Quick Settings tile
   ui/
@@ -87,11 +89,8 @@ app/src/main/java/io/github/jsnjack/wallet/
 app/src/main/assets/airports.tsv   Bundled airport table (make airports)
 scripts/airports.sh                Builds it from OurAirports (public domain)
 docs/design-options.html           Design, decisions and roadmap (bunk-gui page)
-docs/style-storybook.html          Five visual styles compared; One UI 9 was chosen
-docs/one-hand.html                 One-handed layouts and tile styles compared
-docs/favourites.html               Favourites ideas compared
-docs/flight-info.html              Live flight info: services compared, FlightStats (no key) chosen
-docs/icons.html                    Ten app icon ideas; Big-type W chosen
+docs/*.html                        Options compared: style-storybook, one-hand, favourites, dates,
+                                   flight-info, icons, parcel-returns, card-kinds
 ```
 
 External services:
@@ -104,12 +103,11 @@ External services:
 
 ## Key Flows
 
-1. **Open a card.** `WalletViewModel` loads `CardStore` on start; the first
-   frame waits for it. A tap pushes `Screen.Code`; `CodeScreen` fixes its
+1. **Open a card.** `WalletViewModel` loads `CardStore` on start (the first
+   frame waits). A tap pushes `Screen.Code`; `CodeScreen` fixes its
    pages when it opens (the card's group from `CardGroups`, or the card
    alone), keeps the screen on, and counts a use after one second on a
-   page. The "Full brightness" pill at the top switches full brightness on
-   for every page until the screen closes.
+   page.
 2. **Add a card.** ＋ opens `ScanScreen` (CameraX + zxing-cpp). The first
    drawable code replaces the scanner with the form (`CardDraft.scanned`).
    Picked or shared images go through `CodeReader.readImage`; "Type number"
@@ -117,7 +115,6 @@ External services:
    the user picks one; only then does the form show the code type picker.
    A scanned, imported or saved code keeps its type behind "Change code
    type", because changing it can make the card unreadable at the till.
-   Saving a new card opens its code screen.
 3. **Delete.** A deleted card becomes a blank tombstone (`Card.tombstone`),
    hidden everywhere; undo saves the old card again with a new time.
 4. **Import a file.** Shared or picked files go to `WalletViewModel.importFile`,
@@ -129,14 +126,14 @@ External services:
    turns into the form's name, date and details (`CardDraft.withTicket`).
    Several codes open a chooser with a picture of each; when every code is
    on its own page it offers "Add both/all", which queues one form per code
-   (`addAllChoices`). `importScreenshots` reads many
-   images (the Google Wallet route) and queues one form per card found.
+   (`addAllChoices`). `importScreenshots` reads many images (the Google
+   Wallet route) and queues one form per card found.
 5. **Archive and agenda.** `Agenda` decides from `usedAt`, `expires` and,
    for tickets and boarding passes, `event` whether a card is archived; the
    ViewModel ticks a clock every minute. `Surfaces.refresh` runs after card
    changes (debounced), after flight lookups, from widget updates and from
-   `AgendaWorker`, which it schedules for
-   `Agenda.nextChange` (at least next midnight). It deletes cards past the
+   `AgendaWorker`, which it schedules for `Agenda.nextChange` (at least
+   next midnight). It deletes cards past the
    retention, posts or cancels notifications and redraws widgets, then has
    `FlightUpdater` schedule the next lookup. The tile redraws itself each
    time the Quick Settings panel opens.
@@ -149,8 +146,7 @@ External services:
    posts an alert for a gate, time or cancellation change, and refreshes
    the surfaces. A failed lookup, or a response that is not the expected
    JSON, keeps the last result and makes background lookups wait 10 minutes.
-   On Android 16 and
-   newer the "today" notification for a flight carries a
+   On Android 16+ the "today" notification for a flight carries a
    `Notification.ProgressStyle` bar from `FlightProgress`; `Surfaces`
    schedules `AgendaWorker` every 10 minutes while the bar moves.
 7. **Share a card.** The long-press menu and the code screen call
@@ -193,8 +189,8 @@ upgrade, image, multi-screenshot, PDF and .pkpass import, boarding pass
 reading, "Up next", the promoted "today" notification, voucher "Mark as
 used", the archive, search, the Settings sections and a Google backup run
 (`bmgr backupnow`). Not yet tested on a device: camera scanning of a real
-card, biometric unlock, the widgets, sharing, the flight progress bar and
-live flight info. The Quick Settings tile was tested with
+card, biometric unlock, the widgets, sharing, the flight progress bar, live
+flight info and parcel pickups. The Quick Settings tile was tested with
 `cmd statusbar add-tile` / `click-tile` and removed again.
 
 Signing: local builds and every release use the debug keystore
@@ -212,9 +208,7 @@ builds the APK with `make release-apk` (`assembleRelease` with R8 minify and
 resource shrinking, signed with `apksigner` and the debug keystore, then
 verified) and uploads `bin/release/wallet.apk` with `grm` to the release
 `v<monova version>`; `make publish-apk` puts it on the install page
-(jsnjack/android-apps). The
-first release build (0.15.0) was signed locally the same way, installed over
-the phone's debug build and started with no crash. Earlier published builds
+(jsnjack/android-apps). Earlier published builds
 got a version code of at least 15001 (a floor of 15000 plus one); a local
 build installed over a released one needs a version code at least as high.
 The debug APK stays local, because installed over the real app it would let
@@ -244,8 +238,7 @@ because their messages quote the response.
   and all shared preferences into Android's cloud backup and device
   transfer, which restore on a new phone or a reinstall signed with the
   same key; a first `bmgr backupnow` run succeeded on the phone. The sync
-  code, the first-run "Restore from Google Drive" screen and Play services
-  were removed; one phone needs no live sync. Export files are always
+  code and the "Restore from Google Drive" screen were removed. Export files are always
   password-encrypted because they can end up anywhere.
 - **Pixel-exact codes.** `CodeMatrix` encodes with no margin;
   `CodeImage` scales by whole pixels with no filtering, on a white panel in
@@ -285,8 +278,7 @@ because their messages quote the response.
   bottom-right. Up next is fixed just above the favourites rail, in reach
   and visible however far the grid scrolls. Nothing interactive sits at the
   top except the code screen's "Full brightness" switch, which the user
-  chose to keep there (2026-11-20): the ⋯
-  button opens a sheet with Archive, Settings and imports; long-press menus,
+  chose to keep there (2026-11-20): the ⋯ button opens a sheet with Archive, Settings and imports; long-press menus,
   confirmations, the code chooser, Settings and Archive are bottom sheets;
   the code screen closes with a swipe down (nested-scroll overscroll) or
   Done; the form has Cancel/Skip and Save at the bottom; the scanner's close
@@ -390,6 +382,11 @@ because their messages quote the response.
   with the existing image route, and no import format has to stay stable.
   Name and colour travel as the share text and the brand list; dates,
   notes and PIN do not.
+- **Parcels: pick up or drop off** (decided 2026-12-06,
+  `docs/card-kinds.html`): one Parcel chip with a Pick up | Drop off switch
+  that the email text sets. A new parcel gets a name and, for a pickup, the
+  email's date or the carrier's usual hold (`Parcels.holdDays`; too long
+  beats too short), so most save with one tap.
 - **Lookups follow the flight's day** (`FlightLookups`): once 24 hours
   before (or 08:00 the day before when the pass has no time), every 30
   minutes from 4 hours before departure, every 15 minutes in the last hour,
@@ -411,11 +408,9 @@ because their messages quote the response.
   of the lock screen opens the camera. Check `topResumedActivity` before
   tapping or taking screenshots.
 - `AgendaWorker` reschedules itself with `ExistingWorkPolicy.REPLACE`, which
-  cancels the running run right after it enqueued the next one. Doze can
+  cancels the running run, so `Surfaces.refresh` schedules it last, after
+  `FlightUpdater.schedule`: a later suspending call would not run. Doze can
   delay the run, so a morning reminder may arrive late.
-- `Surfaces.refresh` schedules `AgendaWorker` with REPLACE last, after
-  `FlightUpdater.schedule`: when AgendaWorker runs the refresh, the REPLACE
-  cancels it, and any later suspending call would not run.
 - A picker registered with `rememberLauncherForActivityResult` inside a
   sheet that closes as the picker opens never gets its result: the sheet's
   callback is gone when the picker returns. `ImportPickers` are remembered

@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,9 +106,10 @@ import io.github.jsnjack.wallet.flight.FlightText
 import io.github.jsnjack.wallet.platform.AirportTable
 import io.github.jsnjack.wallet.platform.Biometrics
 import io.github.jsnjack.wallet.surface.Notifier
-import io.github.jsnjack.wallet.surface.returnLabelAge
+import io.github.jsnjack.wallet.surface.parcelAge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.LocalDateTime
@@ -120,7 +122,10 @@ private const val MAX_DOTS = 7
 
 // Smaller differences from the schedule are noise, not news.
 private const val MINUTES_WORTH_SAYING = 5L
-private val MARKABLE = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD, CardKind.TICKET, CardKind.PARCEL_RETURN)
+private val MARKABLE = setOf(CardKind.VOUCHER, CardKind.GIFT_CARD, CardKind.TICKET, CardKind.PARCEL_RETURN, CardKind.PARCEL_PICKUP)
+
+// A pickup code this short is shown as text too, for a locker keypad or a clerk who types it.
+private const val SHORT_PICKUP_CODE = 16
 
 /**
  * Full-screen codes; swipe sideways between the passengers on one flight or
@@ -145,6 +150,7 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
         return
     }
     val pager = rememberPagerState(initialPage = startPage) { order.size }
+    val scope = rememberCoroutineScope()
     // Square codes start small, like Google Wallet's; "Larger code" makes every page full width until the screen closes.
     var large by remember(startId) { mutableStateOf(false) }
     // Normal brightness, so looking through tickets does not glare; the pill at the top turns full brightness on until the screen closes.
@@ -154,7 +160,7 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
     val context = LocalContext.current
     var systemReminders by remember { mutableStateOf(Notifier.canPostReminders(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { systemReminders = Notifier.canPostReminders(context) }
-    val returnSchedule = remember(now) {
+    val parcelSchedule = remember(now) {
         val zone = ZoneId.systemDefault()
         ParcelReminders(LocalDateTime.now(zone), zone)
     }
@@ -178,8 +184,8 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
             Box(Modifier.fillMaxSize().background(Color.Black))
             return@HorizontalPager
         }
-        val parcelReminder = if (card.kind == CardKind.PARCEL_RETURN) ParcelReminderUi(
-            age = returnLabelAge(context, returnSchedule.ageDays(card)),
+        val parcelReminder = if (card.kind.parcel) ParcelReminderUi(
+            age = parcelAge(context, card, parcelSchedule.ageDays(card)),
             enabled = card.id !in mutedReturns,
             onChange = { vm.setReturnReminderEnabled(card.id, it) },
             settingsAction = when {
@@ -206,7 +212,13 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
             onClose = { vm.back() },
             onEdit = { vm.edit(card.id) },
             onShare = { vm.shareCard(card.id) },
-            onMarkUsed = { vm.markUsed(card.id) },
+            onMarkUsed = {
+                vm.markUsed(card.id)
+                // Parcels waiting at the same point stay on screen: move on to the next one still to fetch.
+                if (card.kind == CardKind.PARCEL_PICKUP) {
+                    order.indices.firstOrNull { it != page && order[it] !in archivedIds }?.let { next -> scope.launch { pager.animateScrollToPage(next) } }
+                }
+            },
             onRestore = { vm.restore(card.id) },
             onUnlock = {
                 if (activity != null) {
@@ -256,7 +268,8 @@ private fun CodePage(
     onRestore: () -> Unit,
     onUnlock: () -> Unit,
 ) {
-    val parcelReturn = card.kind == CardKind.PARCEL_RETURN
+    val parcel = card.kind.parcel
+    val pickup = card.kind == CardKind.PARCEL_PICKUP
     val content = Color(CardLooks.contentColor(card.color))
     val context = LocalContext.current
     val flight = card.flight
@@ -324,7 +337,7 @@ private fun CodePage(
             if (flight != null) {
                 FlightHeader(card, flight, airports, live, content)
             } else {
-                CardHeader(card, used.takeUnless { parcelReturn }, content, parcelReminder?.age)
+                CardHeader(card, used.takeUnless { parcel }, content, parcelReminder?.age)
             }
             DetailGrid(pageDetails(card, live?.flight), content, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
 
@@ -348,7 +361,18 @@ private fun CodePage(
                             },
                             large = large,
                         )
-                        if (!parcelReturn || !showCode) {
+                        val pickupCode = if (pickup) card.pin.ifBlank { card.code.takeIf { it.length <= SHORT_PICKUP_CODE }.orEmpty() } else ""
+                        if (showCode && pickupCode.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                CodeNumbers.display(pickupCode),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 3.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else if (!parcel || !showCode) {
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 when {
@@ -399,7 +423,7 @@ private fun CodePage(
             if (parcelReminder != null && !archived) {
                 Group(Modifier.padding(start = 8.dp, top = 10.dp, end = 8.dp)) {
                     SwitchRow(
-                        title = stringResource(R.string.return_remind_every_three_days),
+                        title = stringResource(if (pickup) R.string.pickup_remind_every_day else R.string.return_remind_every_three_days),
                         checked = parcelReminder.enabled,
                         onCheckedChange = parcelReminder.onChange,
                     )
@@ -427,19 +451,24 @@ private fun CodePage(
         ) {
             if (showCode) BarAction(R.drawable.ic_edit, stringResource(R.string.menu_edit), content, onEdit)
             // A card with a place gets Map here, at the thumb, instead of Copy: a ticket's long code is not worth copying.
-            if (!parcelReturn) {
-                val place = CardPlace.query(card)
-                when {
-                    place != null -> BarAction(R.drawable.ic_place, stringResource(R.string.place_map), content) { openMap(context, place) }
-                    showCode && flight == null -> BarAction(R.drawable.ic_copy, stringResource(R.string.action_copy_number), content) { copy(context, card) }
-                }
-                if (showCode) BarAction(R.drawable.ic_share, stringResource(R.string.menu_share), content, onShare)
+            // A parcel's code is for one handover, so it has no Copy or Share; a pickup point still gets Map.
+            val place = CardPlace.query(card)
+            when {
+                place != null -> BarAction(R.drawable.ic_place, stringResource(R.string.place_map), content) { openMap(context, place) }
+                !parcel && showCode && flight == null -> BarAction(R.drawable.ic_copy, stringResource(R.string.action_copy_number), content) { copy(context, card) }
             }
+            if (!parcel && showCode) BarAction(R.drawable.ic_share, stringResource(R.string.menu_share), content, onShare)
             Spacer(Modifier.weight(1f))
             when {
                 archived && card.usedAt != null -> BarButton(stringResource(R.string.action_restore), filled = false, onClick = onRestore)
                 !archived && card.kind in MARKABLE -> BarButton(
-                    stringResource(if (parcelReturn) R.string.action_mark_dropped_off else R.string.action_mark_used),
+                    stringResource(
+                        when (card.kind) {
+                            CardKind.PARCEL_RETURN -> R.string.action_mark_dropped_off
+                            CardKind.PARCEL_PICKUP -> R.string.action_mark_picked_up
+                            else -> R.string.action_mark_used
+                        },
+                    ),
                     filled = false,
                     onClick = onMarkUsed,
                 )
@@ -491,8 +520,8 @@ private fun CardHeader(card: Card, used: String?, content: Color, labelAge: Stri
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(card.name, color = content, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-            val subtitle = if (card.kind == CardKind.PARCEL_RETURN) {
-                Parcels.carrier(card.details) ?: stringResource(R.string.kind_parcel_return)
+            val subtitle = if (card.kind.parcel) {
+                parcelLabel(card)
             } else {
                 card.event?.let { dayTimeText(it) } ?: stringResource(kindLabel(card.kind))
             }
@@ -623,7 +652,8 @@ private fun Airport(code: String, city: String?, content: Color, alignment: Alig
 // Live facts come first and replace a pass's own field with the same label, such as a gate printed at check-in.
 @Composable
 private fun pageDetails(card: Card, live: LiveFlight?): List<Detail> {
-    if (card.kind == CardKind.PARCEL_RETURN) return card.details.filterNot(Parcels::isCarrier)
+    // The carrier shows under the name, and the pickup point under it and behind the Map button.
+    if (card.kind.parcel) return card.details.filterNot { Parcels.isCarrier(it) || Parcels.isPickupPoint(it) }
     // The place shows under the name and behind the Map button, so its venue and coordinates are not repeated here.
     val place = CardPlace.label(card)
     val flight = card.flight ?: return card.details.filterNot { it.label.equals(CardPlace.LOCATION, ignoreCase = true) || it.value.trim() == place }
@@ -637,22 +667,28 @@ private fun pageDetails(card: Card, live: LiveFlight?): List<Detail> {
 @Composable
 private fun MetaLine(card: Card, showCode: Boolean, archived: Boolean) {
     val parts = buildList {
-        val parcelReturn = card.kind == CardKind.PARCEL_RETURN
+        val parcel = card.kind.parcel
+        val pickup = card.kind == CardKind.PARCEL_PICKUP
         card.validFrom?.takeIf { it.start.isAfter(LocalDateTime.now()) }?.let {
             add(stringResource(R.string.code_valid_from, dayTimeText(it, inSentence = true)))
         }
         card.expires?.let {
             val ended = !it.end.isAfter(LocalDateTime.now())
             val label = when {
-                parcelReturn && ended -> R.string.code_return_deadline_passed
-                parcelReturn -> R.string.return_drop_off_by
+                pickup && ended -> R.string.code_pickup_ended
+                parcel && ended -> R.string.code_return_deadline_passed
+                pickup -> R.string.pickup_pick_up_by
+                parcel -> R.string.return_drop_off_by
                 ended -> R.string.code_expired
                 else -> R.string.code_expires
             }
-            if (!parcelReturn || card.usedAt == null) add(stringResource(label, dayTimeText(it, inSentence = true)))
+            if (!parcel || card.usedAt == null) add(stringResource(label, dayTimeText(it, inSentence = true)))
         }
-        if (card.pin.isNotBlank()) add(if (showCode) stringResource(R.string.code_pin, card.pin) else stringResource(R.string.code_pin_hidden))
-        if (card.usedAt != null) add(stringResource(if (parcelReturn) R.string.code_dropped_off else R.string.code_used))
+        // A pickup's code shows in large digits under the code instead.
+        if (card.pin.isNotBlank() && !pickup) add(if (showCode) stringResource(R.string.code_pin, card.pin) else stringResource(R.string.code_pin_hidden))
+        if (card.usedAt != null) {
+            add(stringResource(if (pickup) R.string.code_picked_up else if (parcel) R.string.code_dropped_off else R.string.code_used))
+        }
         if (card.kind in Agenda.DATED_KINDS && card.event != null && archived) {
             add(stringResource(R.string.code_past))
         }
