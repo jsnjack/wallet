@@ -45,9 +45,19 @@ build: version
 	@mkdir -p bin
 	cp $(APK) bin/$(BINARY).apk
 
+# Every agent session loads AGENTS.md whole, and Codex reads only its first
+# 32 KiB: keep it under the limit (AGENTS.universal.md, "AGENTS.md size").
+AGENTS_MAX_BYTES ?= 30000
+agents-size:
+	@size=$$(wc -c < AGENTS.md); \
+	if [ "$$size" -gt $(AGENTS_MAX_BYTES) ]; then \
+	  echo "AGENTS.md is $$size bytes, over the $(AGENTS_MAX_BYTES)-byte limit: move detail to docs/ (AGENTS.universal.md, \"AGENTS.md size\")"; \
+	  exit 1; \
+	fi
+
 # Kotlin has no formatter or vet step here yet: build compiles with warnings
 # shown, and Android lint covers the static checks.
-check: build test lint
+check: build test lint agents-size
 	@echo "==> make check: all green"
 
 install: build
@@ -114,4 +124,4 @@ publish-apk: release-preflight release-apk
 clean:
 	rm -rf app/build build bin/
 
-.PHONY: version test lint build check install logs airports standards release-preflight release-apk release publish-apk clean
+.PHONY: version test lint build agents-size check install logs airports standards release-preflight release-apk release publish-apk clean
