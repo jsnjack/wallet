@@ -187,7 +187,8 @@ make release      # check, signed release APK to the GitHub release and install 
 make publish-apk  # retry the install-page upload
 ```
 
-The Makefile uses `JAVA_HOME`, else a JDK 21 in `~/.jdks` (README.md). The
+Any Java 17+ runtime starts `./gradlew`; Gradle runs the build on JDK 25
+(`gradle/gradle-daemon-jvm.properties`), downloading it when missing. The
 SDK path is in `local.properties`; the build pins platform 37.0 and build
 tools 37.0.0 and the Makefile checks for them. Toolchain: Gradle 9.8.1,
 AGP 9.4.1 with its built-in Kotlin 2.4.21, Compose BOM 2026.09.00.

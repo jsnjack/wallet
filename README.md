@@ -115,13 +115,12 @@ to a build signed with another key: export, uninstall, install, import.
 
 ## Building
 
-The build needs JDK 21. The Makefile uses `JAVA_HOME` when it is set, and
-otherwise looks in `~/.jdks`. To unpack Temurin 21 there:
+Any Java 17 or newer runtime starts the build. Gradle runs it on JDK 25
+(`gradle/gradle-daemon-jvm.properties`) and downloads that JDK into
+`~/.gradle/jdks/` when none is installed. On Fedora:
 
 ```bash
-mkdir -p ~/.jdks && curl -fL \
-    https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse \
-    | tar xz -C ~/.jdks
+sudo dnf install java-25-openjdk-headless
 ```
 
 The Android SDK path goes in `local.properties` (`sdk.dir=…`) or

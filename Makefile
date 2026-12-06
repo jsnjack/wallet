@@ -18,13 +18,12 @@ else
 	$(info "Install monova with: grm install jsnjack/monova")
 endif
 
-# Gradle 9.8 and AGP 9.4 run on JDK 17 or newer. Use JAVA_HOME when set,
-# else a JDK 21 in ~/.jdks (same lookup as wahoo-share).
+# Any Java 17 or newer runtime starts ./gradlew. Gradle runs the build on
+# JDK 25 (gradle/gradle-daemon-jvm.properties), downloading it into
+# ~/.gradle/jdks/ when no JDK 25 is installed.
 GRADLE = set -e; \
-	if [ -z "$$JAVA_HOME" ]; then \
-	  JDK=$$(ls -d $$HOME/.jdks/jdk-21* 2>/dev/null | head -1); \
-	  if [ -z "$$JDK" ]; then echo "==> need JDK 21: set JAVA_HOME or unpack one into ~/.jdks (see README.md)"; exit 1; fi; \
-	  export JAVA_HOME=$$JDK; \
+	if [ -z "$$JAVA_HOME" ] && ! command -v java >/dev/null 2>&1; then \
+	  echo "Install a Java runtime to start Gradle with: sudo dnf install java-25-openjdk-headless"; exit 1; \
 	fi; \
 	SDK=$${ANDROID_HOME:-$$(sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null)}; \
 	if [ ! -d "$$SDK/platforms/android-37.0" ] || [ ! -d "$$SDK/build-tools/37.0.0" ]; then \
@@ -91,7 +90,6 @@ release-apk: version
 	$(GRADLE) :app:assembleRelease
 	@mkdir -p bin/release
 	set -e; \
-	if [ -z "$$JAVA_HOME" ]; then export JAVA_HOME=$$(ls -d $$HOME/.jdks/jdk-21* 2>/dev/null | head -1); fi; \
 	SIGNER=$${ANDROID_HOME:-$$(sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null)}/build-tools/37.0.0/apksigner; \
 	"$$SIGNER" sign --ks $(KEYSTORE) --ks-pass pass:android --ks-key-alias androiddebugkey \
 	  --out bin/release/$(BINARY).apk $(RELEASE_APK); \
