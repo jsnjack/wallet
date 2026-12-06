@@ -93,10 +93,14 @@ replaced. `AGENTS.md` summarises the decisions that cross packages.
   `https://www.google.com/maps/search/?api=1&query=…`, which the Maps app
   handles and a browser falls back to; no Maps SDK or key. The venue shows
   under the card's name as plain text, so nothing to tap sits at the top.
-- **Ticket details from PDF text, not image recognition** (decided
-  2026-11-19). Android 15's `PdfRenderer.Page.getTextContents` reads
-  e-ticket PDFs with no new library; text recognition for screenshots would
-  need ML Kit (closed source, several MB). Screenshots still need typing.
+- **Ticket details from PDF text, parcel details from screenshot text**
+  (decided 2026-11-19; screenshots added 2026-12-01). Android 15's
+  `PdfRenderer.Page.getTextContents` reads e-ticket PDFs with no new
+  library. Parcel emails arrive as screenshots of their QR code, so
+  `ReturnImageText` reads the text around the code with ML Kit's Latin text
+  recognizer from Play Services (closed source); Play Services downloads the
+  model on first use, so the APK does not carry it. Only `ParcelText` uses
+  that text, so a ticket screenshot's details still need typing.
 - **Groups instead of swiping through everything** (decided 2026-11-19).
   Boarding passes with the same airline, flight number, departure airport
   and date form one tile ("2 passengers"), whatever their booking

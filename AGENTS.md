@@ -73,6 +73,7 @@ app/src/main/java/io/github/jsnjack/wallet/
     FlightText.kt           Status labels shared by the code screen, Now Bar and notifications
   platform/
     CodeReader.kt           zxing-cpp: camera frames, images and PDF pages → ReadCode
+    ReturnImageText.kt      ML Kit text recognition: a parcel email screenshot → text for ParcelText
     AirportTable.kt         Loads assets/airports.tsv once
     CodeBitmaps.kt          BitMatrix → 1-pixel-per-module Bitmap, LRU cached
     Shortcuts.kt            Dynamic (top 3) and pinned launcher shortcuts
@@ -110,6 +111,8 @@ External services:
   card database and settings, about once a day; no code of our own.
 - `www.flightstats.com/v2/api-next/flight-tracker/{airline}/{number}/{y}/{m}/{d}`:
   the JSON behind flightstats.com's tracker pages, no key; unofficial.
+- Google Play Services: downloads ML Kit's text recognition model the first
+  time a screenshot's text is read (`ReturnImageText`).
 
 ---
 
