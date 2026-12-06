@@ -76,7 +76,7 @@ import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CodeFormat
 import io.github.jsnjack.wallet.core.CodeNumbers
 import io.github.jsnjack.wallet.core.DayTime
-import io.github.jsnjack.wallet.core.ParcelReturns
+import io.github.jsnjack.wallet.core.Parcels
 import io.github.jsnjack.wallet.core.Detail
 import io.github.jsnjack.wallet.core.DraftProblem
 import io.github.jsnjack.wallet.core.Flight
@@ -260,8 +260,8 @@ fun CardFormScreen(vm: WalletViewModel) {
 
 @Composable
 private fun ParcelReturnFields(draft: CardDraft, update: ((CardDraft) -> CardDraft) -> Unit) {
-    val carrier = ParcelReturns.carrier(draft.details).orEmpty()
-    fun setCarrier(value: String) = update { it.copy(details = ParcelReturns.withCarrier(it.details, value)) }
+    val carrier = Parcels.carrier(draft.details).orEmpty()
+    fun setCarrier(value: String) = update { it.copy(details = Parcels.withCarrier(it.details, value)) }
 
     WalletField(
         value = carrier,
@@ -322,10 +322,10 @@ private fun KindFields(draft: CardDraft, balanceError: Boolean, update: ((CardDr
         )
     }
     val parcelReturn = draft.kind == CardKind.PARCEL_RETURN
-    val otherDetails = if (parcelReturn) draft.details.filterNot(ParcelReturns::isCarrier) else draft.details
+    val otherDetails = if (parcelReturn) draft.details.filterNot(Parcels::isCarrier) else draft.details
     if (draft.kind in DETAIL_KINDS || otherDetails.isNotEmpty()) {
         DetailsEditor(otherDetails) { list ->
-            update { it.copy(details = if (parcelReturn) ParcelReturns.withCarrier(list, ParcelReturns.carrier(it.details).orEmpty()) else list) }
+            update { it.copy(details = if (parcelReturn) Parcels.withCarrier(list, Parcels.carrier(it.details).orEmpty()) else list) }
         }
     }
 }

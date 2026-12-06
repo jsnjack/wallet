@@ -37,7 +37,7 @@ object CardList {
         val q = query.trim()
         if (q.isEmpty()) return true
         if (card.name.contains(q, ignoreCase = true) || card.note.contains(q, ignoreCase = true)) return true
-        if (card.kind == CardKind.PARCEL_RETURN && ParcelReturns.carrier(card.details)?.contains(q, ignoreCase = true) == true) return true
+        if (card.kind == CardKind.PARCEL_RETURN && Parcels.carrier(card.details)?.contains(q, ignoreCase = true) == true) return true
         val compact = q.filterNot(Char::isWhitespace)
         return compact.length >= MIN_SEARCH_DIGITS && compact.all(Char::isDigit) &&
             card.code.filterNot(Char::isWhitespace).contains(compact)

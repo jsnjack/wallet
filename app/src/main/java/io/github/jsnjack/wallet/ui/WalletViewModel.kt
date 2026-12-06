@@ -29,12 +29,12 @@ import io.github.jsnjack.wallet.core.ExportCrypto
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.NotAnExportException
-import io.github.jsnjack.wallet.core.ParcelReturns
+import io.github.jsnjack.wallet.core.Parcels
 import io.github.jsnjack.wallet.core.Pkpass
 import io.github.jsnjack.wallet.core.Retention
-import io.github.jsnjack.wallet.core.ReturnReminders
-import io.github.jsnjack.wallet.core.ReturnFacts
-import io.github.jsnjack.wallet.core.ReturnText
+import io.github.jsnjack.wallet.core.ParcelReminders
+import io.github.jsnjack.wallet.core.ParcelFacts
+import io.github.jsnjack.wallet.core.ParcelText
 import io.github.jsnjack.wallet.core.TicketText
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.Usage
@@ -170,7 +170,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Active parcel returns in drop-off order, including ones without a deadline. */
-    val dropOffs: StateFlow<List<Card>> = current.map(ParcelReturns::pending)
+    val dropOffs: StateFlow<List<Card>> = current.map(Parcels::pending)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** How many cards each grouped tile stands for, by the id of the card it shows. */
@@ -230,7 +230,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     private data class ScreenshotSource(val uri: Uri, val rightEmailPane: Boolean, val code: ReadCode)
     private var screenshotSource: ScreenshotSource? = null
-    private var screenshotFacts: ReturnFacts? = null
+    private var screenshotFacts: ParcelFacts? = null
     private var screenshotJob: Job? = null
     private var kindWasChosen = false
     private val _screenshotText = MutableStateFlow(ScreenshotTextStatus.NONE)
@@ -380,7 +380,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
             ready.first { it }
             query.value = ""
             resetTo(Screen.Grid)
-            val schedule = ReturnReminders(LocalDateTime.now(zone), zone)
+            val schedule = ParcelReminders(LocalDateTime.now(zone), zone)
             _showDropOffSection.value = store.cards.value.any(schedule::isPending)
         }
     }
@@ -673,8 +673,8 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                 _screenshotText.value = ScreenshotTextStatus.UNAVAILABLE
                 return@launch
             }
-            val automatic = ReturnText.read(text)
-            screenshotFacts = automatic ?: ReturnText.read(text, explicit = true)
+            val automatic = ParcelText.read(text)
+            screenshotFacts = automatic ?: ParcelText.read(text, explicit = true)
             if (current.kind == CardKind.PARCEL_RETURN || (automatic != null && !kindWasChosen && current.kind == CardKind.LOYALTY)) {
                 draft.value = withScreenshotFacts(current.withKind(CardKind.PARCEL_RETURN))
             }
@@ -822,14 +822,14 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     private fun skipElapsedReturnReminder(card: Card) {
         if (card.kind == CardKind.PARCEL_RETURN) {
-            val slot = ReturnReminders(LocalDateTime.now(zone), zone).elapsedSlot(card)
+            val slot = ParcelReminders(LocalDateTime.now(zone), zone).elapsedSlot(card)
             settings.recordReturnReminderSlots(mapOf(card.id to slot))
         }
     }
 
     fun setReturnReminderEnabled(cardId: String, enabled: Boolean) {
         val card = store.get(cardId) ?: return
-        val schedule = ReturnReminders(LocalDateTime.now(zone), zone)
+        val schedule = ParcelReminders(LocalDateTime.now(zone), zone)
         if (schedule.isPending(card)) settings.setReturnReminderMuted(cardId, !enabled, schedule.elapsedSlot(card))
     }
 

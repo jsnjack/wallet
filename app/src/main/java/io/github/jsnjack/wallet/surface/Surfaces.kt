@@ -16,7 +16,7 @@ import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
-import io.github.jsnjack.wallet.core.ReturnReminders
+import io.github.jsnjack.wallet.core.ParcelReminders
 import io.github.jsnjack.wallet.core.UpNextReason
 import io.github.jsnjack.wallet.store.AppSettings
 import io.github.jsnjack.wallet.store.CardStore
@@ -65,7 +65,7 @@ class Surfaces(
             ?.let { event -> live?.departureAt(zone) ?: event.time?.let { event.date.atTime(it).atZone(zone).toInstant() } }
         val progress = FlightProgress.of(departure, live?.arrivalAt(zone), live?.state, instant)
         val returns = cards.filter { it.kind == CardKind.PARCEL_RETURN }
-        val returnSchedule = ReturnReminders(now, zone)
+        val returnSchedule = ParcelReminders(now, zone)
         Notifier.update(context, today, live, progress, agenda.remindersDue(cards, now), returns, returnSchedule, settings)
         Widgets.update(context, agenda.upNext(regularCards, now).firstOrNull(), CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value))
         afterRefresh()

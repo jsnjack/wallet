@@ -18,7 +18,7 @@ import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.FlightState
 import io.github.jsnjack.wallet.core.LiveFlight
-import io.github.jsnjack.wallet.core.ReturnReminders
+import io.github.jsnjack.wallet.core.ParcelReminders
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.UpNextReason
 import io.github.jsnjack.wallet.flight.FlightText
@@ -62,13 +62,13 @@ object Notifier {
         progress: Int?,
         reminders: List<Card>,
         returns: List<Card>,
-        returnSchedule: ReturnReminders,
+        returnSchedule: ParcelReminders,
         settings: AppSettings,
     ) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!settings.notifications.value || !manager.areNotificationsEnabled()) {
             manager.cancel(TODAY_ID)
-            ReturnNotifications.update(context, manager, returns, returnSchedule, settings, enabled = false)
+            ParcelNotifications.update(context, manager, returns, returnSchedule, settings, enabled = false)
             return
         }
         createChannels(context, manager)
@@ -80,7 +80,7 @@ object Notifier {
             manager.notify(REMINDER_ID_BASE + Math.floorMod(card.id.hashCode(), REMINDER_ID_RANGE), reminder(context, card))
         }
         settings.postedReminders = due.keys
-        ReturnNotifications.update(context, manager, returns, returnSchedule, settings, enabled = canPostReminders(context))
+        ParcelNotifications.update(context, manager, returns, returnSchedule, settings, enabled = canPostReminders(context))
     }
 
     private fun createChannels(context: Context, manager: NotificationManager) {

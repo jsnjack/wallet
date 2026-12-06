@@ -9,7 +9,7 @@ import android.os.Bundle
 import io.github.jsnjack.wallet.MainActivity
 import io.github.jsnjack.wallet.R
 import io.github.jsnjack.wallet.core.Card
-import io.github.jsnjack.wallet.core.ReturnReminders
+import io.github.jsnjack.wallet.core.ParcelReminders
 import io.github.jsnjack.wallet.store.AppSettings
 
 internal fun returnLabelAge(context: Context, age: Int): String =
@@ -17,7 +17,7 @@ internal fun returnLabelAge(context: Context, age: Int): String =
     else context.resources.getQuantityString(R.plurals.return_label_age, age, age)
 
 /** Reconciles the visible batch separately from the durable delivery history. */
-object ReturnNotifications {
+object ParcelNotifications {
     const val ACTION_OPEN = "io.github.jsnjack.wallet.action.SHOW_DROP_OFFS"
     private const val ID = 300_000
     private const val MEMBERS = "wallet.return.cards"
@@ -28,7 +28,7 @@ object ReturnNotifications {
         context: Context,
         manager: NotificationManager,
         cards: List<Card>,
-        schedule: ReturnReminders,
+        schedule: ParcelReminders,
         settings: AppSettings,
         enabled: Boolean,
     ) {
@@ -40,12 +40,12 @@ object ReturnNotifications {
 
         val pending = cards.filter(schedule::isPending).associateBy { it.id }
         val posted = settings.postedReturnReminders
-        val deadlineKeys = cards.mapNotNull { ReturnReminders.deadlineKey(it) }.toSet()
+        val deadlineKeys = cards.mapNotNull { ParcelReminders.deadlineKey(it) }.toSet()
         val preserved = posted.intersect(deadlineKeys)
         // Previous versions posted individual deadline alerts with the card id as a tag.
         active.filter { it.tag != null }.forEach { old ->
             val card = pending[old.tag]
-            if (card == null || ReturnReminders.deadlineKey(card) !in preserved) manager.cancel(old.tag, ID)
+            if (card == null || ParcelReminders.deadlineKey(card) !in preserved) manager.cancel(old.tag, ID)
         }
 
         val muted = settings.mutedReturnReminders.value
@@ -58,7 +58,7 @@ object ReturnNotifications {
         val oldDeadlines = old?.getStringArray(DEADLINES).orEmpty().toSet()
         val retained = oldMembers.filterTo(mutableSetOf()) { id ->
             val card = pending[id]
-            card != null && if (id in oldDeadlines) ReturnReminders.deadlineKey(card) in preserved else id !in muted
+            card != null && if (id in oldDeadlines) ParcelReminders.deadlineKey(card) in preserved else id !in muted
         }
         if (due.isEmpty()) {
             if (retained != oldMembers) {
@@ -84,7 +84,7 @@ object ReturnNotifications {
         pending: Map<String, Card>,
         members: Set<String>,
         deadlines: Set<String>,
-        schedule: ReturnReminders,
+        schedule: ParcelReminders,
         day: String?,
         quiet: Boolean,
     ) {

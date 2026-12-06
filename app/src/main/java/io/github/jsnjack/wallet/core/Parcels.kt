@@ -3,7 +3,7 @@ package io.github.jsnjack.wallet.core
 import java.time.LocalDateTime
 
 /** Parcel return metadata and the identity of a code issued for drop-off. */
-object ParcelReturns {
+object Parcels {
     /** Pending returns by deadline, with undated returns newest first at the end. */
     fun pending(current: List<Card>): List<Card> = current.filter { it.kind == CardKind.PARCEL_RETURN }
         .sortedWith(compareBy<Card, LocalDateTime?>(nullsLast(naturalOrder())) { it.expires?.end }

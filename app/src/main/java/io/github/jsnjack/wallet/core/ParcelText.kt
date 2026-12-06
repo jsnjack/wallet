@@ -7,7 +7,7 @@ import java.time.format.ResolverStyle
 import java.util.Locale
 
 /** Details the message identifies as belonging to its return. */
-data class ReturnFacts(
+data class ParcelFacts(
     val shop: String?,
     val carrier: String?,
     val deadline: DayTime?,
@@ -15,14 +15,14 @@ data class ReturnFacts(
 ) {
     fun fill(draft: CardDraft, shopName: (String) -> String): CardDraft = draft.copy(
         name = draft.name.ifBlank { shop?.let(shopName).orEmpty() },
-        details = if (carrier != null && ParcelReturns.carrier(draft.details) == null)
-            ParcelReturns.withCarrier(draft.details, carrier) else draft.details,
+        details = if (carrier != null && Parcels.carrier(draft.details) == null)
+            Parcels.withCarrier(draft.details, carrier) else draft.details,
         expires = draft.expires ?: deadline,
         note = draft.note.ifBlank { instructions.orEmpty() },
     )
 }
 
-object ReturnText {
+object ParcelText {
     private val SPACE = Regex("""[\s\p{Zs}]+""")
     private val RETURN = Regex("""(?i)\b(?:return (?:request|(?:QR )?code|summary|instructions)|retour[ -]?(?:code|aanvraag|instructies|zending)|return to zalando)\b""")
     private val AMAZON = Regex("""(?i)\bamazon\b""")
@@ -43,7 +43,7 @@ object ReturnText {
     } + DateTimeFormatter.ISO_LOCAL_DATE
 
     /** A template, return wording or explicit carrier context is required before classifying a screenshot. */
-    fun read(text: String, explicit: Boolean = false): ReturnFacts? {
+    fun read(text: String, explicit: Boolean = false): ParcelFacts? {
         val flat = text.replace(SPACE, " ").trim()
         val lower = flat.lowercase(Locale.ROOT)
         val amazon = AMAZON.containsMatchIn(flat) || AMAZON_CONFIRMATION.all { it in lower }
@@ -71,7 +71,7 @@ object ReturnText {
                 add("Package ${it.groupValues[1]} of ${it.groupValues[2]}.")
             }
         }.joinToString("\n").ifBlank { null }
-        return ReturnFacts(shop, carrier, deadline, instructions).takeIf {
+        return ParcelFacts(shop, carrier, deadline, instructions).takeIf {
             shop != null || carrier != null || deadline != null || instructions != null
         }
     }

@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
-class ReturnTextTest {
+class ParcelTextTest {
     @Test
     fun amazonConfirmationWorksWithClippedLogoAndNeverUsesTheRefundWindow() {
         val text = """
@@ -18,7 +18,7 @@ class ReturnTextTest {
             We'll issue your refund within 14 days. It may take up to 7 days to reach your account.
         """.trimIndent()
 
-        assertEquals(ReturnFacts("Amazon", null, null, null), ReturnText.read(text))
+        assertEquals(ParcelFacts("Amazon", null, null, null), ParcelText.read(text))
     }
 
     @Test
@@ -33,8 +33,8 @@ class ReturnTextTest {
         """.trimIndent()
 
         assertEquals(
-            ReturnFacts("Zalando", "DHL", null, "Show the return code on your phone.\nRemove or cover the old shipping label.\nPackage 1 of 1."),
-            ReturnText.read(text),
+            ParcelFacts("Zalando", "DHL", null, "Show the return code on your phone.\nRemove or cover the old shipping label.\nPackage 1 of 1."),
+            ParcelText.read(text),
         )
     }
 
@@ -42,23 +42,23 @@ class ReturnTextTest {
     fun onlyAnExplicitCalendarDateSetsAnExpiry() {
         assertEquals(
             DayTime(LocalDate.of(2026, 12, 12)),
-            ReturnText.read("Amazon return code. Drop off by\n12 December 2026. Return code valid until 2026-12-15.")?.deadline,
+            ParcelText.read("Amazon return code. Drop off by\n12 December 2026. Return code valid until 2026-12-15.")?.deadline,
         )
-        assertNull(ReturnText.read("Amazon return code. We'll refund you within 14 days.")?.deadline)
-        assertNull(ReturnText.read("Amazon return code. Return by 31 February 2026.")?.deadline)
-        assertNull(ReturnText.read("Amazon return code. Return by 12 December.")?.deadline)
+        assertNull(ParcelText.read("Amazon return code. We'll refund you within 14 days.")?.deadline)
+        assertNull(ParcelText.read("Amazon return code. Return by 31 February 2026.")?.deadline)
+        assertNull(ParcelText.read("Amazon return code. Return by 12 December.")?.deadline)
     }
 
     @Test
     fun merchantAloneDoesNotTurnAnotherQrIntoAReturn() {
-        assertNull(ReturnText.read("Zalando gift card. Scan the code at checkout."))
-        assertNull(ReturnText.read("Amazon parcel arriving tomorrow. DHL tracking code."))
-        assertNotNull(ReturnText.read("Your DHL return code. Show it on your phone."))
+        assertNull(ParcelText.read("Zalando gift card. Scan the code at checkout."))
+        assertNull(ParcelText.read("Amazon parcel arriving tomorrow. DHL tracking code."))
+        assertNotNull(ParcelText.read("Your DHL return code. Show it on your phone."))
     }
 
     @Test
     fun conflictingCarrierMentionsLeaveTheCarrierForTheUser() {
-        assertNull(ReturnText.read("Return to Zalando. DHL return code. PostNL return code.")?.carrier)
+        assertNull(ParcelText.read("Return to Zalando. DHL return code. PostNL return code.")?.carrier)
     }
 
     @Test
@@ -68,10 +68,10 @@ class ReturnTextTest {
             code = "demo-return",
             kind = CardKind.PARCEL_RETURN,
             expires = DayTime(LocalDate.of(2026, 12, 10)),
-            details = listOf(Detail(ParcelReturns.CARRIER, "PostNL")),
+            details = listOf(Detail(Parcels.CARRIER, "PostNL")),
             note = "Pack separately",
         )
-        val text = ReturnFacts("Zalando", "DHL", DayTime(LocalDate.of(2026, 12, 11)), "Show the code")
+        val text = ParcelFacts("Zalando", "DHL", DayTime(LocalDate.of(2026, 12, 11)), "Show the code")
         assertEquals(draft, text.fill(draft) { "$it return" })
     }
 }

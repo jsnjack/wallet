@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** Repeating reminders follow the date a label was first saved, even when it has no deadline. */
-class ReturnReminders(private val now: LocalDateTime, private val zone: ZoneId) {
+class ParcelReminders(private val now: LocalDateTime, private val zone: ZoneId) {
     val today: LocalDate = now.toLocalDate()
     private val agenda = Agenda(zone)
 

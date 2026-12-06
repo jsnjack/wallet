@@ -10,7 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import io.github.jsnjack.wallet.platform.Shortcuts
-import io.github.jsnjack.wallet.surface.ReturnNotifications
+import io.github.jsnjack.wallet.surface.ParcelNotifications
 import io.github.jsnjack.wallet.ui.WalletRoot
 import io.github.jsnjack.wallet.ui.WalletTheme
 import io.github.jsnjack.wallet.ui.WalletViewModel
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         when (intent.action) {
             Shortcuts.ACTION_SHOW_CARD -> intent.getStringExtra(Shortcuts.EXTRA_CARD_ID)?.let(vm::openFromShortcut)
             Shortcuts.ACTION_SCAN -> vm.openScanFromShortcut()
-            ReturnNotifications.ACTION_OPEN -> vm.openDropOffSection()
+            ParcelNotifications.ACTION_OPEN -> vm.openDropOffSection()
             Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                 ?.takeIf { it.scheme == SCHEME_CONTENT }
                 ?.let { vm.importFile(it, fromShare = true, nameHint = intent.getStringExtra(Intent.EXTRA_TEXT)) }

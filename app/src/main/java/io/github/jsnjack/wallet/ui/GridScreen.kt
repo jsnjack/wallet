@@ -98,7 +98,7 @@ import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CardOrder
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
-import io.github.jsnjack.wallet.core.ParcelReturns
+import io.github.jsnjack.wallet.core.Parcels
 import io.github.jsnjack.wallet.core.LiveFlight
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.UpNextReason
@@ -516,7 +516,7 @@ private fun GridTile(card: Card, count: Int, now: LocalDateTime, vm: WalletViewM
         name = card.name,
         count = count,
         date = if (parcel) null else CardDates.next(card, now),
-        label = if (parcel) ParcelReturns.carrier(card.details) ?: stringResource(R.string.grid_drop_off_no_carrier) else null,
+        label = if (parcel) Parcels.carrier(card.details) ?: stringResource(R.string.grid_drop_off_no_carrier) else null,
         color = card.color,
         kind = card.kind,
         pinned = card.pinned && !parcel,

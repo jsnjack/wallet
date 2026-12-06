@@ -97,10 +97,10 @@ import io.github.jsnjack.wallet.core.Detail
 import io.github.jsnjack.wallet.core.Flight
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
-import io.github.jsnjack.wallet.core.ParcelReturns
+import io.github.jsnjack.wallet.core.Parcels
 import io.github.jsnjack.wallet.core.LiveFlight
 import io.github.jsnjack.wallet.core.Money
-import io.github.jsnjack.wallet.core.ReturnReminders
+import io.github.jsnjack.wallet.core.ParcelReminders
 import io.github.jsnjack.wallet.flight.FlightText
 import io.github.jsnjack.wallet.platform.AirportTable
 import io.github.jsnjack.wallet.platform.Biometrics
@@ -156,7 +156,7 @@ fun CodeScreen(vm: WalletViewModel, startId: String) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { systemReminders = Notifier.canPostReminders(context) }
     val returnSchedule = remember(now) {
         val zone = ZoneId.systemDefault()
-        ReturnReminders(LocalDateTime.now(zone), zone)
+        ParcelReminders(LocalDateTime.now(zone), zone)
     }
     val unlockTitle = stringResource(R.string.unlock_prompt_title)
     val airports by produceState<Airports?>(null) { value = withContext(Dispatchers.IO) { AirportTable.get(context) } }
@@ -492,7 +492,7 @@ private fun CardHeader(card: Card, used: String?, content: Color, labelAge: Stri
         Column(Modifier.weight(1f)) {
             Text(card.name, color = content, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
             val subtitle = if (card.kind == CardKind.PARCEL_RETURN) {
-                ParcelReturns.carrier(card.details) ?: stringResource(R.string.kind_parcel_return)
+                Parcels.carrier(card.details) ?: stringResource(R.string.kind_parcel_return)
             } else {
                 card.event?.let { dayTimeText(it) } ?: stringResource(kindLabel(card.kind))
             }
@@ -623,7 +623,7 @@ private fun Airport(code: String, city: String?, content: Color, alignment: Alig
 // Live facts come first and replace a pass's own field with the same label, such as a gate printed at check-in.
 @Composable
 private fun pageDetails(card: Card, live: LiveFlight?): List<Detail> {
-    if (card.kind == CardKind.PARCEL_RETURN) return card.details.filterNot(ParcelReturns::isCarrier)
+    if (card.kind == CardKind.PARCEL_RETURN) return card.details.filterNot(Parcels::isCarrier)
     // The place shows under the name and behind the Map button, so its venue and coordinates are not repeated here.
     val place = CardPlace.label(card)
     val flight = card.flight ?: return card.details.filterNot { it.label.equals(CardPlace.LOCATION, ignoreCase = true) || it.value.trim() == place }

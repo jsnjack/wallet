@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
-class ParcelReturnsTest {
+class ParcelsTest {
     private val now = LocalDate.of(2026, 12, 4).atTime(10, 0)
     private val deadline = DayTime(now.toLocalDate().plusDays(1))
     private val agenda = Agenda(ZoneOffset.UTC)
@@ -29,7 +29,7 @@ class ParcelReturnsTest {
         val dayOnly = saved.copy(id = "end-of-day", expires = deadline)
         val cutoff = saved.copy(id = "earlier", expires = DayTime(deadline.date, LocalTime.of(17, 0)))
         val voucher = cutoff.copy(id = "voucher", kind = CardKind.VOUCHER)
-        assertEquals(listOf(cutoff, dayOnly, undated), ParcelReturns.pending(listOf(undated, voucher, dayOnly, cutoff)))
+        assertEquals(listOf(cutoff, dayOnly, undated), Parcels.pending(listOf(undated, voucher, dayOnly, cutoff)))
     }
 
     @Test
@@ -64,15 +64,15 @@ class ParcelReturnsTest {
     @Test
     fun `keeps the carrier and drop-off time through draft restoration and export`() {
         val note = Detail("Box", "2")
-        val details = ParcelReturns.withCarrier(listOf(note, Detail("carrier", "PostNL")), "DHL eCommerce")
+        val details = Parcels.withCarrier(listOf(note, Detail("carrier", "PostNL")), "DHL eCommerce")
         val original = draft.copy(details = details, expires = deadline, usedAt = 2L)
         val restored = DraftJson.decode(DraftJson.encode(listOf(original))).single()
         val saved = restored.toCard("return", 1)
         val imported = CardJson.decodeExport(CardJson.encodeExport(listOf(saved), 3)).single()
         assertEquals(original, restored)
         assertEquals(saved, imported)
-        assertEquals("DHL eCommerce", ParcelReturns.carrier(imported.details))
-        assertEquals(listOf(note), ParcelReturns.withCarrier(imported.details, ""))
+        assertEquals("DHL eCommerce", Parcels.carrier(imported.details))
+        assertEquals(listOf(note), Parcels.withCarrier(imported.details, ""))
     }
 
     @Test
@@ -82,14 +82,14 @@ class ParcelReturnsTest {
         val differentCode = candidate.copy(id = "other", code = "another code")
         val differentFormat = candidate.copy(id = "barcode", format = CodeFormat.CODE_128)
         val deleted = candidate.tombstone(2)
-        assertEquals(archived, ParcelReturns.matching(listOf(differentCode, differentFormat, deleted, archived), candidate))
-        assertNull(ParcelReturns.matching(listOf(candidate, differentCode, differentFormat, deleted), candidate))
+        assertEquals(archived, Parcels.matching(listOf(differentCode, differentFormat, deleted, archived), candidate))
+        assertNull(Parcels.matching(listOf(candidate, differentCode, differentFormat, deleted), candidate))
         assertEquals(listOf(candidate, differentCode), CardGroups.collapse(listOf(candidate, differentCode)))
     }
 
     @Test
     fun `searches the carrier and keeps returns out of automatic quick access`() {
-        val saved = draft.copy(pinned = true, details = ParcelReturns.withCarrier(emptyList(), "DHL eCommerce")).toCard("return", 1)
+        val saved = draft.copy(pinned = true, details = Parcels.withCarrier(emptyList(), "DHL eCommerce")).toCard("return", 1)
         val voucher = saved.copy(id = "voucher", kind = CardKind.VOUCHER)
         assertTrue(CardList.matches(saved, "dhl"))
         assertFalse(CardList.matches(voucher, "dhl"))

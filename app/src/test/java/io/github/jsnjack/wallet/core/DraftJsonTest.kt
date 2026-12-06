@@ -56,7 +56,7 @@ class DraftJsonTest {
         val draft = DraftJson.decode(json).single()
         assertEquals(CardKind.PARCEL_RETURN, draft.kind)
         assertEquals("sample-code", draft.code)
-        assertEquals("DHL", ParcelReturns.carrier(draft.details))
+        assertEquals("DHL", Parcels.carrier(draft.details))
         assertEquals(DayTime(LocalDate.of(2026, 12, 4)), draft.expires)
         assertEquals("Cover the old label", draft.note)
     }
