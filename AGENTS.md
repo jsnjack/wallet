@@ -180,6 +180,7 @@ make check        # debug APK + JVM tests + Android lint
 make build        # debug APK → bin/wallet.apk, version from monova
 make install      # build + adb install -r
 make test         # JVM unit tests (core/)
+make lock         # rewrite the Gradle lockfiles after a dependency or toolchain change
 make logs         # adb logcat -s Wallet
 make airports     # refresh assets/airports.tsv from OurAirports
 make release-apk  # minified, non-debuggable APK signed with the personal key → bin/release/wallet.apk

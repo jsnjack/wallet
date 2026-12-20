@@ -59,6 +59,17 @@ agents-size:
 check: build test lint agents-size
 	@echo "==> make check: all green"
 
+# Writes the Gradle lockfiles again after a dependency or toolchain change.
+# The dependency report covers configurations no build step resolves, and
+# the build steps of check and release-apk cover the ones only a task
+# resolves, such as androidApis (AGENTS.android.md, "Project and toolchain").
+# The release build runs on its own, as in make release: in one run with
+# lint, lint failed reading release sources that the build was rewriting.
+lock:
+	rm -f settings-gradle.lockfile buildscript-gradle.lockfile app/gradle.lockfile
+	$(GRADLE) --write-locks :app:dependencies :app:assembleDebug :app:testDebugUnitTest :app:lintDebug >/dev/null
+	$(GRADLE) --write-locks :app:assembleRelease >/dev/null
+
 install: build
 	adb install -r bin/$(BINARY).apk
 
@@ -122,4 +133,4 @@ publish-apk: release-preflight release-apk
 clean:
 	rm -rf app/build build bin/
 
-.PHONY: version test lint build agents-size check install logs airports standards release-preflight release-apk release publish-apk clean
+.PHONY: lock version test lint build agents-size check install logs airports standards release-preflight release-apk release publish-apk clean

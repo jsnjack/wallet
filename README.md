@@ -142,6 +142,11 @@ make logs      # the app's log lines (counts and errors, no card data)
 make airports  # refresh the bundled airport table from OurAirports
 ```
 
+The committed `*.lockfile`s pin every library and Gradle plugin, transitive
+ones included, and the build fails when a resolved version differs from
+them. After changing a dependency or the toolchain, run `make lock` and
+commit the lockfiles with the change.
+
 The app asks for the notification permission the first time you save a card
 with a date, for the "today" notification and reminders.
 
