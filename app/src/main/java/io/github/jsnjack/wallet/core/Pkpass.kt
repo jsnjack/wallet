@@ -3,7 +3,6 @@ package io.github.jsnjack.wallet.core
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayInputStream
@@ -20,14 +19,20 @@ import java.util.zip.ZipInputStream
 
 /**
  * Reads Apple Wallet pass files (.pkpass): a zip whose `pass.json` holds the
- * barcode, colours, dates and labelled fields. Images are not imported.
+ * barcode, colours, dates and labelled fields, and whose [PassStrings] files
+ * hold their translations. Images are not imported.
  */
 object Pkpass {
     private const val PASS_JSON = "pass.json"
     private const val MAX_PASS_JSON_BYTES = 1 shl 20
+    private const val MAX_STRINGS_BYTES = 1 shl 18
     private const val MAX_ENTRIES = 200
     private const val MAX_DETAILS = 8
+    private const val MAX_REFERENCE = 40
     private val FIELD_GROUPS = listOf("headerFields", "primaryFields", "secondaryFields", "auxiliaryFields")
+
+    // A ticket's primary field is the event itself, which Apple Wallet draws largest.
+    private val TICKET_FIELD_GROUPS = listOf("primaryFields", "headerFields", "secondaryFields", "auxiliaryFields")
     private val STYLES = mapOf(
         "boardingPass" to CardKind.BOARDING_PASS,
         "eventTicket" to CardKind.TICKET,
@@ -50,11 +55,15 @@ object Pkpass {
     /**
      * A form draft for the pass in [bytes]. Throws [IOException] when it is not
      * a readable pass or has no barcode the app can draw. [now] marks a voided
-     * pass as used; [today] places a boarding pass date in its year.
+     * pass as used; [today] places a boarding pass date in its year. A
+     * translated pass is read in the first of the phone's [languages]
+     * (language tags) it has, else in English.
      */
-    fun read(bytes: ByteArray, today: LocalDate, now: Long, zone: ZoneId): CardDraft {
+    fun read(bytes: ByteArray, today: LocalDate, now: Long, zone: ZoneId, languages: List<String> = emptyList()): CardDraft {
+        val files = unzip(bytes, languages)
+        val strings = files.strings?.let(PassStrings::parse).orEmpty()
         val pass = try {
-            Json.parseToJsonElement(passJson(bytes).decodeToString()) as? JsonObject
+            Json.parseToJsonElement(files.pass.decodeToString()) as? JsonObject
         } catch (e: SerializationException) {
             throw IOException("pass.json is not valid JSON", e)
         } ?: throw IOException("pass.json is not a JSON object")
@@ -65,16 +74,23 @@ object Pkpass {
         val style = pass[styleKey] as? JsonObject
         val boarding = if (kind == CardKind.BOARDING_PASS) Bcbp.parse(code, today) else null
         val leg = boarding?.legs?.firstOrNull()
+        val fields = fields(style, if (kind == CardKind.TICKET) TICKET_FIELD_GROUPS else FIELD_GROUPS, strings, zone)
         val relevant = dayTime(pass.string("relevantDate"), zone)
+        val ticketDate = if (kind == CardKind.TICKET) relevant ?: eventDate(pass, zone) else null
+        // Many tickets have no date of their own and only show one as a field.
+        val dateField = if (kind == CardKind.TICKET && ticketDate == null) dateField(fields) else null
         val event = when {
             leg != null -> DayTime(leg.date, relevant?.takeIf { it.date == leg.date }?.time)
+            kind == CardKind.TICKET -> ticketDate ?: dateField?.at
             kind in Agenda.DATED_KINDS -> relevant
             else -> null
         }
         val name = leg?.flight?.code
-            ?: listOfNotNull(pass.string("logoText"), pass.string("organizationName"), pass.string("description"))
-                .firstOrNull { it.isNotBlank() }
+            ?: listOf("logoText", "organizationName", "description")
+                .firstNotNullOfOrNull { key -> pass.string(key)?.let { strings[it] ?: it }?.takeIf(String::isNotBlank) }
             ?: ""
+        // The event's date shows under the name, so its field is not repeated.
+        val details = fields.filter { it !== dateField }.map { it.detail }.take(MAX_DETAILS)
         return CardDraft(
             name = name.trim(),
             code = code,
@@ -84,13 +100,19 @@ object Pkpass {
             color = color(pass.string("backgroundColor")),
             expires = dayTime(pass.string("expirationDate"), zone),
             event = event,
-            details = details(style, zone) + listOfNotNull(location(pass)),
+            details = details + listOfNotNull(if (leg == null) reference(pass, code, strings) else null, location(pass)),
             flight = leg?.flight,
             usedAt = if ((pass["voided"] as? JsonPrimitive)?.content == "true") now else null,
         )
     }
 
-    private fun passJson(bytes: ByteArray): ByteArray {
+    private class Files(val pass: ByteArray, val strings: ByteArray?)
+
+    // pass.json and the translation that suits [languages] best.
+    private fun unzip(bytes: ByteArray, languages: List<String>): Files {
+        var pass: ByteArray? = null
+        var strings: ByteArray? = null
+        var best = Int.MAX_VALUE
         try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 var entries = 0
@@ -100,15 +122,25 @@ object Pkpass {
                     if (entry.name == PASS_JSON) {
                         val data = zip.readNBytes(MAX_PASS_JSON_BYTES + 1)
                         if (data.size > MAX_PASS_JSON_BYTES) throw IOException("pass.json is too large")
-                        return data
+                        pass = data
+                        continue
                     }
+                    val rank = PassStrings.language(entry.name)?.let { PassStrings.rank(it, languages) } ?: continue
+                    if (rank >= best) continue
+                    val data = zip.readNBytes(MAX_STRINGS_BYTES + 1)
+                    if (data.size > MAX_STRINGS_BYTES) continue
+                    strings = data
+                    best = rank
                 }
             }
+        } catch (e: IOException) {
+            // A file after pass.json that cannot be read costs at most the translation.
+            if (pass == null) throw e
         } catch (e: IllegalArgumentException) {
             // ZipInputStream throws this for a file name that is not UTF-8, as in zips made by older Windows tools.
-            throw IOException("zip has an unreadable file name", e)
+            if (pass == null) throw IOException("zip has an unreadable file name", e)
         }
-        throw IOException("file has no pass.json")
+        return Files(pass ?: throw IOException("file has no pass.json"), strings)
     }
 
     private fun barcode(pass: JsonObject): Pair<String, CodeFormat>? {
@@ -120,19 +152,43 @@ object Pkpass {
         }
     }
 
-    private fun details(style: JsonObject?, zone: ZoneId): List<Detail> = FIELD_GROUPS
+    // One labelled value on the front of the pass; [at] is its date when the value is one.
+    private class Field(val key: String, val detail: Detail, val at: DayTime?)
+
+    private fun fields(style: JsonObject?, groups: List<String>, strings: Map<String, String>, zone: ZoneId): List<Field> = groups
         .flatMap { (style?.get(it) as? JsonArray).orEmpty() }
         .mapNotNull { element ->
             val field = element as? JsonObject ?: return@mapNotNull null
-            val value = fieldValue(field["value"], zone) ?: return@mapNotNull null
-            Detail(field.string("label").orEmpty().trim(), value)
+            val raw = (field["value"] as? JsonPrimitive)?.content ?: return@mapNotNull null
+            val value = (strings[raw] ?: raw).trim().ifEmpty { return@mapNotNull null }
+            val label = field.string("label").orEmpty().let { strings[it] ?: it }.trim()
+            // "ignoresTimeZone" asks for the clock time as written, even for a time in UTC.
+            val ownClock = (field["ignoresTimeZone"] as? JsonPrimitive)?.content == "true"
+            val at = dayTime(value, if (ownClock) ZoneOffset.UTC else zone)
+            val text = at?.let { it.time?.let { time -> "${it.date} $time" } ?: it.date.toString() } ?: value
+            Field(field.string("key").orEmpty(), Detail(label, text), at)
         }
-        .filter { it.value.isNotBlank() }
-        .take(MAX_DETAILS)
 
-    private fun fieldValue(value: JsonElement?, zone: ZoneId): String? {
-        val text = (value as? JsonPrimitive)?.content?.trim() ?: return null
-        return dayTime(text, zone)?.let { it.time?.let { time -> "${it.date} $time" } ?: it.date.toString() } ?: text
+    // The dates newer passes give instead of relevantDate: iOS 18's list, and the event's start for poster tickets.
+    private fun eventDate(pass: JsonObject, zone: ZoneId): DayTime? =
+        (pass["relevantDates"] as? JsonArray).orEmpty().firstNotNullOfOrNull { element ->
+            (element as? JsonObject)?.let { dayTime(it.string("startDate") ?: it.string("date"), zone) }
+        } ?: dayTime((pass["semantics"] as? JsonObject)?.string("eventStartDate"), zone)
+
+    // The first field with a time, else with a date, that is not about the order or how long the ticket is valid.
+    private fun dateField(fields: List<Field>): Field? {
+        val dates = fields.filter { it.at != null && !TicketText.isNotEventDate(it.key) && !TicketText.isNotEventDate(it.detail.label) }
+        return dates.firstOrNull { it.at?.time != null } ?: dates.firstOrNull()
+    }
+
+    // The text printed under the code when it is a number to read out, not the code itself or an instruction.
+    private fun reference(pass: JsonObject, code: String, strings: Map<String, String>): Detail? {
+        val barcodes = (pass["barcodes"] as? JsonArray).orEmpty() + listOfNotNull(pass["barcode"])
+        val text = barcodes.firstNotNullOfOrNull { (it as? JsonObject)?.takeIf { barcode -> barcode.string("message") == code }?.string("altText") }
+            ?.let { strings[it] ?: it }?.trim().orEmpty()
+        val isNumber = text.none(Char::isWhitespace) || text.any(Char::isDigit)
+        val repeatsCode = text.filter(Char::isLetterOrDigit) == code.filter(Char::isLetterOrDigit)
+        return if (text.isEmpty() || text.length > MAX_REFERENCE || !isNumber || repeatsCode) null else Detail(CardText.REFERENCE, text)
     }
 
     /** The colour for `rgb(r, g, b)` or `#RRGGBB`, or null. */

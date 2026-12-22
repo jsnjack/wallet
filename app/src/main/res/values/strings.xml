@@ -298,6 +298,7 @@
     <string name="place_map">Map</string>
     <string name="code_archived">In the archive</string>
     <string name="code_balance">Balance</string>
+    <string name="code_reference">Reference</string>
     <string name="code_pnr">Booking %s</string>
     <string name="code_expires">Expires %s</string>
     <string name="code_valid_from">Valid from %s</string>

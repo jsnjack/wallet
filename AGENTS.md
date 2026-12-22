@@ -39,6 +39,7 @@ app/src/main/java/io/github/jsnjack/wallet/
     DayTime.kt, Money.kt    Date with optional time (no zone); euro balances
     Bcbp.kt                 IATA boarding pass barcode text → passenger and legs
     Pkpass.kt               Apple Wallet .pkpass zip → CardDraft
+    PassStrings.kt          A pass's translations (`en.lproj/pass.strings`) and which one suits the phone
     Airports.kt             IATA code → city table parsing
     Agenda.kt               Archive, retention, "Up next", reminders, next change
     CardGroups.kt           One flight's passes, one show's tickets, one pickup point's parcels: one tile, swipe
@@ -50,6 +51,8 @@ app/src/main/java/io/github/jsnjack/wallet/
     CardVersions.kt         "Last changed" times on save, edit and delete; which imported copies are newer
     CodeChoice.kt           One code per text, square codes first; the other format is altFormat
     TicketText.kt           E-ticket text (English, Dutch) → event name, date and time, door details, venue and address
+    CardText.kt             A pass's reference, shown under a code too long to read
+    DetailRows.kt           Ticket details in rows of up to four, wider for long values
     CardPlace.kt            A card's venue, address or coordinates as a maps search
     CardDates.kt            "Coming up" cards and the date chip: event ahead, start or end within 30 days
     Parcels.kt              Pickup and return details; guessed name and pickup date

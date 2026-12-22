@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,7 +41,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,6 +63,7 @@ import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CodeFormat
 import io.github.jsnjack.wallet.core.DayTime
 import io.github.jsnjack.wallet.core.Detail
+import io.github.jsnjack.wallet.core.DetailRows
 import io.github.jsnjack.wallet.core.Parcels
 import io.github.jsnjack.wallet.platform.CodeBitmaps
 import kotlinx.coroutines.Dispatchers
@@ -350,23 +355,39 @@ fun dayTimeText(value: DayTime, inSentence: Boolean = false): String {
     return value.time?.let { "$day ${it.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))}" } ?: day
 }
 
-/** Up to four labelled values in a row, as on a printed ticket. */
+/** Up to four labelled values in a row, as on a printed ticket; a long value takes more of the row, up to all of it. */
 @Composable
 fun DetailGrid(details: List<Detail>, color: Color, modifier: Modifier = Modifier) {
     if (details.isEmpty()) return
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        details.chunked(DETAILS_PER_ROW).forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
-                row.forEach { detail ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(detail.value, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(detail.label.uppercase(), color = color.copy(alpha = 0.7f), fontSize = 10.sp, letterSpacing = 0.5.sp, maxLines = 1)
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+    BoxWithConstraints(modifier) {
+        val total = constraints.maxWidth
+        val gap = with(LocalDensity.current) { DETAIL_GAP.roundToPx() }
+        val rows = DetailRows.pack(details.map { measurer.measure(it.value, style, softWrap = false, maxLines = 1).size.width + gap }, total)
+        var next = 0
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { cells ->
+                val shown = details.subList(next, next + cells.size)
+                next += cells.size
+                Row(Modifier.fillMaxWidth()) {
+                    shown.forEachIndexed { i, detail ->
+                        Column(Modifier.weight(cells[i].toFloat()).padding(horizontal = DETAIL_PADDING), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(detail.value, color = color, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(detail.label.uppercase(), color = color.copy(alpha = 0.7f), fontSize = 10.sp, letterSpacing = 0.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    // Short values keep their column when the row is not full, so they line up with the rows above.
+                    val column = total / DetailRows.COLUMNS
+                    if (cells.size < DetailRows.COLUMNS && cells.all { it == column }) {
+                        Spacer(Modifier.weight((column * (DetailRows.COLUMNS - cells.size)).toFloat()))
                     }
                 }
-                repeat(DETAILS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
-private const val DETAILS_PER_ROW = 4
+// The gap is a little more than the padding on both sides, so rounding never wraps a value that was measured to fit.
+private val DETAIL_PADDING = 2.dp
+private val DETAIL_GAP = 6.dp

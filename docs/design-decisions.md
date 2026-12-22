@@ -101,6 +101,15 @@ replaced. `AGENTS.md` summarises the decisions that cross packages.
   recognizer from Play Services (closed source); Play Services downloads the
   model on first use, so the APK does not carry it. Only `ParcelText` uses
   that text, so a ticket screenshot's details still need typing.
+- **Passes are read in the phone's language, and a ticket's date can come
+  from a field** (decided 2026-12-22 from a real museum ticket). That file
+  kept its words in `*.lproj/pass.strings` and its date only in a field, so
+  the card showed keys such as "tickets_value" and had no date. `Pkpass`
+  picks one translation at import (`PassStrings.rank`: phone's languages,
+  English, any). `relevantDate` still wins, then `relevantDates`, the
+  event's start in `semantics`, and last the first date field that is not
+  about an order or validity. A short `altText` is kept as the detail
+  "Reference" and shown under a code too long to read out.
 - **Groups instead of swiping through everything** (decided 2026-11-19).
   Boarding passes with the same airline, flight number, departure airport
   and date form one tile ("2 passengers"), whatever their booking

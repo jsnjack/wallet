@@ -3,6 +3,7 @@ package io.github.jsnjack.wallet.ui
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.LocaleList
 import android.util.Log
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
@@ -534,7 +535,8 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
                             events.send(UiEvent.Message(R.string.message_return_file_type))
                         } else {
                             val draft = withContext(Dispatchers.Default) {
-                                Pkpass.read(bytes, LocalDate.now(zone), System.currentTimeMillis(), zone)
+                                val languages = LocaleList.getDefault().toLanguageTags().split(',')
+                                Pkpass.read(bytes, LocalDate.now(zone), System.currentTimeMillis(), zone, languages)
                             }
                             openFormFromOutside(draft)
                         }

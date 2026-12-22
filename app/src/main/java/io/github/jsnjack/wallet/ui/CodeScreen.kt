@@ -93,6 +93,7 @@ import io.github.jsnjack.wallet.core.Airports
 import io.github.jsnjack.wallet.core.Card
 import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardLooks
+import io.github.jsnjack.wallet.core.CardText
 import io.github.jsnjack.wallet.core.CodeNumbers
 import io.github.jsnjack.wallet.core.Detail
 import io.github.jsnjack.wallet.core.Flight
@@ -273,6 +274,7 @@ private fun CodePage(
     val content = Color(CardLooks.contentColor(card.color))
     val context = LocalContext.current
     val flight = card.flight
+    val reference = CardText.reference(card)
     // The QR code unless the user switched to the other format it was printed in; back to QR on the next visit.
     var alternate by remember(card.id) { mutableStateOf(false) }
     val other = if (alternate) card.format else card.altFormat
@@ -379,7 +381,7 @@ private fun CodePage(
                                     !showCode -> stringResource(R.string.code_hidden)
                                     flight != null -> listOf(flight.passenger, flight.pnr.takeIf { it.isNotBlank() }?.let { stringResource(R.string.code_pnr, it) })
                                         .filterNot { it.isNullOrBlank() }.joinToString(" · ")
-                                    else -> CodeNumbers.display(card.code)
+                                    else -> reference ?: CodeNumbers.display(card.code)
                                 },
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 15.sp,
@@ -388,6 +390,9 @@ private fun CodePage(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                        if (showCode && flight == null && reference != null) {
+                            Text(stringResource(R.string.code_reference), fontSize = 12.sp, color = colorResource(R.color.muted))
                         }
                         MetaLine(card, showCode, archived)
                         if (card.note.isNotEmpty()) {
@@ -520,12 +525,18 @@ private fun CardHeader(card: Card, used: String?, content: Color, labelAge: Stri
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(card.name, color = content, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-            val subtitle = if (card.kind.parcel) {
-                parcelLabel(card)
-            } else {
-                card.event?.let { dayTimeText(it) } ?: stringResource(kindLabel(card.kind))
+            // When a ticket is for comes first; usage is background.
+            val date = card.event?.takeUnless { card.kind.parcel }?.let { dayTimeText(it) }
+            if (date != null) {
+                Text(date, color = content, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(listOfNotNull(subtitle, used).joinToString(" · "), color = content.copy(alpha = 0.8f), fontSize = 13.sp)
+            val kind = when {
+                card.kind.parcel -> parcelLabel(card)
+                date == null -> stringResource(kindLabel(card.kind))
+                else -> null
+            }
+            val subtitle = listOfNotNull(kind, used).joinToString(" · ")
+            if (subtitle.isNotEmpty()) Text(subtitle, color = content.copy(alpha = 0.8f), fontSize = 13.sp)
             if (labelAge != null) Text(labelAge, color = content.copy(alpha = 0.8f), fontSize = 13.sp)
             CardPlace.label(card)?.let { PlaceLabel(it, content) }
         }
@@ -656,7 +667,11 @@ private fun pageDetails(card: Card, live: LiveFlight?): List<Detail> {
     if (card.kind.parcel) return card.details.filterNot { Parcels.isCarrier(it) || Parcels.isPickupPoint(it) }
     // The place shows under the name and behind the Map button, so its venue and coordinates are not repeated here.
     val place = CardPlace.label(card)
-    val flight = card.flight ?: return card.details.filterNot { it.label.equals(CardPlace.LOCATION, ignoreCase = true) || it.value.trim() == place }
+    // A reference that stands in for a long code shows under the code instead.
+    val referenceBelow = CardText.reference(card) != null
+    val flight = card.flight ?: return card.details.filterNot {
+        it.label.equals(CardPlace.LOCATION, ignoreCase = true) || it.value.trim() == place || (referenceBelow && CardText.isReference(it))
+    }
     val facts = liveDetails(live)
     val replaced = facts.map { it.label.lowercase() }.toSet()
     val details = card.details.filterNot { it.label.lowercase() in replaced }

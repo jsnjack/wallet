@@ -108,6 +108,9 @@ object TicketText {
         return TicketFacts(name, event, details, labelledDate(lines, VALID_FROM_LABELS), labelledDate(lines, VALID_UNTIL_LABELS))
     }
 
+    /** True when [label] names a date that is not the event's, such as "Order date" or "Valid until". */
+    internal fun isNotEventDate(label: String): Boolean = NOT_EVENT_DATE.containsMatchIn(label)
+
     // "Label: value", but not a time such as "20:30" or a date with a colon: labels have no digits.
     private fun labelMatch(line: String): MatchResult? = LABEL.find(line)?.takeUnless { it.groupValues[1].any(Char::isDigit) }
 
@@ -139,7 +142,7 @@ object TicketText {
     // A date under a date label wins; otherwise the first one from today on, so an order date is passed over.
     private fun eventDate(lines: List<Line>, today: LocalDate): DayTime? {
         val found = lines.mapNotNull { line ->
-            if (NOT_EVENT_DATE.containsMatchIn(line.label ?: line.text)) return@mapNotNull null
+            if (isNotEventDate(line.label ?: line.text)) return@mapNotNull null
             val text = line.value ?: line.text
             date(text)?.let { (date, end) -> Triple(line, date, TIME.find(text, end)?.let(::time)) }
         }
