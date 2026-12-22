@@ -110,6 +110,11 @@ replaced. `AGENTS.md` summarises the decisions that cross packages.
   event's start in `semantics`, and last the first date field that is not
   about an order or validity. A short `altText` is kept as the detail
   "Reference" and shown under a code too long to read out.
+- **A short note is a label** (decided 2026-12-22): one line of at most 24
+  characters shows under the name on the tile and the opened card, for
+  example whose loyalty card it is. Longer notes stay under the code; a
+  locked card's note stays off its tile, and parcel notes are instructions,
+  so they never move. Renaming the card instead would spoil the shop's name.
 - **Groups instead of swiping through everything** (decided 2026-11-19).
   Boarding passes with the same airline, flight number, departure airport
   and date form one tile ("2 passengers"), whatever their booking

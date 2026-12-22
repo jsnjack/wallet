@@ -96,6 +96,7 @@ import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CardOrder
+import io.github.jsnjack.wallet.core.CardText
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.LiveFlight
@@ -520,6 +521,7 @@ private fun GridTile(card: Card, count: Int, now: LocalDateTime, vm: WalletViewM
         kind = card.kind,
         pinned = card.pinned && !parcel,
         locked = card.locked,
+        note = CardText.tileNote(card.note, card.kind, card.locked),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))

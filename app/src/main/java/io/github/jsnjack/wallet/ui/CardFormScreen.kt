@@ -73,6 +73,7 @@ import io.github.jsnjack.wallet.core.Brands
 import io.github.jsnjack.wallet.core.CardDraft
 import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardLooks
+import io.github.jsnjack.wallet.core.CardText
 import io.github.jsnjack.wallet.core.CodeFormat
 import io.github.jsnjack.wallet.core.CodeNumbers
 import io.github.jsnjack.wallet.core.DayTime
@@ -145,6 +146,7 @@ fun CardFormScreen(vm: WalletViewModel) {
                 color = current.effectiveColor,
                 kind = current.kind,
                 large = true,
+                note = CardText.tileNote(current.note, current.kind, current.locked),
                 modifier = Modifier.fillMaxWidth(0.5f).align(Alignment.CenterHorizontally),
             )
             when (screenshotText) {

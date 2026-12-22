@@ -51,7 +51,7 @@ app/src/main/java/io/github/jsnjack/wallet/
     CardVersions.kt         "Last changed" times on save, edit and delete; which imported copies are newer
     CodeChoice.kt           One code per text, square codes first; the other format is altFormat
     TicketText.kt           E-ticket text (English, Dutch) → event name, date and time, door details, venue and address
-    CardText.kt             A pass's reference, shown under a code too long to read
+    CardText.kt             A short note as a label under the name; a pass's reference under a long code
     DetailRows.kt           Ticket details in rows of up to four, wider for long values
     CardPlace.kt            A card's venue, address or coordinates as a maps search
     CardDates.kt            "Coming up" cards and the date chip: event ahead, start or end within 30 days

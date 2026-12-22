@@ -395,7 +395,8 @@ private fun CodePage(
                             Text(stringResource(R.string.code_reference), fontSize = 12.sp, color = colorResource(R.color.muted))
                         }
                         MetaLine(card, showCode, archived)
-                        if (card.note.isNotEmpty()) {
+                        // A short note already shows under the name; a flight's header has no room for one.
+                        if (card.note.isNotEmpty() && (flight != null || CardText.noteLabel(card.note, card.kind) == null)) {
                             Spacer(Modifier.height(6.dp))
                             Text(card.note, fontSize = 13.sp, color = colorResource(R.color.muted), textAlign = TextAlign.Center)
                         }
@@ -525,10 +526,10 @@ private fun CardHeader(card: Card, used: String?, content: Color, labelAge: Stri
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(card.name, color = content, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-            // When a ticket is for comes first; usage is background.
+            // When a ticket is for and whose card it is come first; usage is background.
             val date = card.event?.takeUnless { card.kind.parcel }?.let { dayTimeText(it) }
-            if (date != null) {
-                Text(date, color = content, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            listOfNotNull(date, CardText.noteLabel(card.note, card.kind)).forEach {
+                Text(it, color = content, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val kind = when {
                 card.kind.parcel -> parcelLabel(card)

@@ -79,7 +79,8 @@ const val CARD_RATIO = 1.6f
 /**
  * A "big type" tile: the brand colour with the card name at the top and a
  * giant monogram (or a plane for flights) bleeding off the bottom-right
- * corner in a lighter tone. Small icons mark cards kept at the top or locked.
+ * corner in a lighter tone. A short [note], such as whose card it is, sits
+ * under the name. Small icons mark cards kept at the top or locked.
  */
 @Composable
 fun CardTile(
@@ -93,6 +94,7 @@ fun CardTile(
     count: Int = 1,
     date: CardDate? = null,
     label: String? = null,
+    note: String? = null,
 ) {
     val content = Color(CardLooks.contentColor(color))
     val ghost = if (content == Color.White) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.16f)
@@ -143,6 +145,9 @@ fun CardTile(
                         else -> R.plurals.tile_tickets
                     }
                     Text(pluralStringResource(members, count, count), color = content.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
+                } else if (note != null) {
+                    // A group's note belongs to one of its cards, so only a single card shows it.
+                    Text(note, color = content, fontSize = if (large) 15.sp else 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (pinned) Badge(R.drawable.ic_star_filled, stringResource(R.string.badge_favourite), content)
