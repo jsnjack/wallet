@@ -57,6 +57,17 @@ class CardDatesTest {
     }
 
     @Test
+    fun comingUpHoldsEveryTicketWithUndatedOnesLast() {
+        val museum = card("museum", CardKind.TICKET)
+        val farPass = card("festival", CardKind.TICKET, validFrom = DayTime(today.plusDays(60)))
+        val lateFlight = card("flight", CardKind.BOARDING_PASS, event = DayTime(today.minusDays(1)))
+        val concert = card("concert", CardKind.TICKET, event = DayTime(today.plusDays(3)))
+        val shop = card("shop", CardKind.LOYALTY)
+        val list = CardDates.comingUp(listOf(museum, shop, farPass, concert, lateFlight), now)
+        assertEquals(listOf("flight", "concert", "festival", "museum"), list.map { it.id })
+    }
+
+    @Test
     fun nearnessPicksTheWording() {
         assertEquals(Nearness.TODAY, CardDates.nearness(today, today))
         assertEquals(Nearness.TOMORROW, CardDates.nearness(today.plusDays(1), today))

@@ -18,7 +18,8 @@ data class CardDate(val kind: DateKind, val at: DayTime, val tone: DateTone)
 /**
  * The dates that put a card in "Coming up" at the top of the grid, and the
  * one its chip shows: an event from today on, a start date still ahead, or
- * an end date within [HORIZON_DAYS].
+ * an end date within [HORIZON_DAYS]. Tickets and boarding passes are there
+ * with or without a date.
  */
 object CardDates {
     /** End and start dates further away than this are not news. */
@@ -39,15 +40,20 @@ object CardDates {
     }
 
     /**
-     * The cards for "Coming up", soonest first: those with an event ahead, or
-     * a start or end date within [HORIZON_DAYS]. A start date further away
+     * The cards for "Coming up", soonest first: every ticket and boarding
+     * pass, and other cards with a start or end date within [HORIZON_DAYS].
+     * Tickets with no date to sort by come last. A start date further away
      * still gets its chip on the card's own tile.
      */
     fun comingUp(cards: List<Card>, now: LocalDateTime): List<Card> {
         val horizon = now.toLocalDate().plusDays(HORIZON_DAYS)
-        return cards.mapNotNull { card -> next(card, now)?.let { card to it } }
-            .filter { (_, date) -> date.kind == DateKind.EVENT || !date.at.date.isAfter(horizon) }
-            .sortedWith(compareBy<Pair<Card, CardDate>> { it.second.at.start }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.first.name })
+        return cards.map { card -> card to next(card, now)?.at }
+            .filter { (card, at) -> card.kind in Agenda.DATED_KINDS || (at != null && !at.date.isAfter(horizon)) }
+            // A flight delayed past midnight is still current after its event date, so that date puts it first.
+            .sortedWith(
+                compareBy<Pair<Card, DayTime?>> { (card, at) -> (at ?: card.event)?.start ?: LocalDateTime.MAX }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.first.name },
+            )
             .map { it.first }
     }
 

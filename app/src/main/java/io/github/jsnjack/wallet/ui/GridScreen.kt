@@ -116,6 +116,8 @@ private data class GridSection(val key: String, val label: Int?, val cards: List
 /**
  * The card grid keeps "Up next" just above the bottom bar. Pending parcels
  * make the grid fill from the top so every parcel row pushes All cards down.
+ * "Coming up" does the same in most-used order, which otherwise opens at the
+ * bottom with that section out of sight.
  */
 @Composable
 fun GridScreen(vm: WalletViewModel) {
@@ -140,8 +142,9 @@ fun GridScreen(vm: WalletViewModel) {
     val showNowBar = upNext.isNotEmpty() && query.isBlank()
     val shownParcels = remember(parcels, query) { parcels.filter { CardList.matches(it, query) } }
     val mostUsed = order == CardOrder.MOST_USED
-    val hasParcels = parcels.isNotEmpty()
-    val bottomUp = mostUsed && !hasParcels
+    // Not tied to the search text, so the layout stays put while typing.
+    val fromTop = parcels.isNotEmpty() || (mostUsed && comingUp.isNotEmpty())
+    val bottomUp = mostUsed && !fromTop
     val bottomSpace = 76.dp + (if (showRail) RAIL_HEIGHT + 10.dp else 0.dp) + (if (showNowBar) NOW_BAR_HEIGHT else 0.dp)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -157,8 +160,8 @@ fun GridScreen(vm: WalletViewModel) {
                 query.isNotBlank() && visible.isEmpty() && shownParcels.isEmpty() && archivedMatches.isEmpty() ->
                     Hint(stringResource(R.string.grid_no_match), null)
                 else -> CompositionLocalProvider(LocalLayoutDirection provides if (mostUsed) LayoutDirection.Rtl else ltr) {
-                    // Enter the grid at its new starting edge when the first or last pending return changes the layout.
-                    val gridState = key(hasParcels) { rememberLazyGridState() }
+                    // Enter the grid at its new starting edge when the first or last parcel or dated card changes the layout.
+                    val gridState = key(fromTop) { rememberLazyGridState() }
                     val dated = if (query.isBlank()) comingUp else emptyList()
                     LaunchedEffect(showParcelSection, shownParcels.isNotEmpty(), dated.size, gridState) {
                         if (showParcelSection && shownParcels.isNotEmpty()) {
@@ -172,7 +175,7 @@ fun GridScreen(vm: WalletViewModel) {
                         reverseLayout = bottomUp,
                         contentPadding = PaddingValues(start = SCREEN_PADDING, end = SCREEN_PADDING, top = 8.dp, bottom = bottomSpace),
                         horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
-                        verticalArrangement = Arrangement.spacedBy(TILE_GAP, if (hasParcels) Alignment.Top else Alignment.Bottom),
+                        verticalArrangement = Arrangement.spacedBy(TILE_GAP, if (fromTop) Alignment.Top else Alignment.Bottom),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         val sections = listOf(

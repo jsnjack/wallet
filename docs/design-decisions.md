@@ -73,6 +73,12 @@ replaced. `AGENTS.md` summarises the decisions that cross packages.
   worth knowing carries a chip from `CardDates.next`: events from today on,
   start dates ahead, end dates within 30 days (amber within a week). The Now
   Bar keeps today and tomorrow at the bottom.
+- **Every ticket is in "Coming up"** (decided 2026-12-22). A ticket is for
+  one occasion, unlike a loyalty card, so tickets and boarding passes without
+  a date are there too, after the dated cards; a separate Tickets section and
+  leaving them in All cards were rejected. Most-used order opens at the top
+  while "Coming up" has cards, as it does for parcels, because opening at the
+  bottom could leave the section out of sight.
 - **Cards can start later** (decided 2026-11-19): `Card.validFrom` for
   vouchers, gift cards, memberships and tickets, from the form or from
   ticket text ("Valid from", "Geldig vanaf"); `.pkpass` has no such field.

@@ -183,7 +183,7 @@ class WalletViewModel(app: Application, private val saved: SavedStateHandle) : A
     val favourites: StateFlow<List<Card>> = combine(cards, settings.favouriteOrder, CardList::favourites)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** "Coming up" above the grid: tiles with an event ahead, or a start or end date within 30 days, soonest first. */
+    /** "Coming up" above the grid: every ticket and boarding pass, and tiles that start or end within 30 days, soonest first. */
     val comingUp: StateFlow<List<Card>> = combine(cards, now) { shown, time -> CardDates.comingUp(shown, time) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 

@@ -9,10 +9,11 @@ backup keeps a copy, with nothing to set up. The design and the plan for later v
 
 The main grid shows cards in their brand colours, A to Z from the top-left.
 Settings → "Card order" can put the most used cards first. That order starts
-bottom-right by your thumb whenever the parcel drop-off section is empty.
-Cards with a date sit above the rest under
-"Coming up", soonest first: tickets and flights, and cards that start or end
-within 30 days. Each carries a chip saying when, such as "Today 20:30",
+bottom-right by your thumb whenever there are no parcels and nothing is
+coming up; otherwise the grid opens at the top.
+All tickets and boarding passes sit above the rest under "Coming up", soonest
+first, with cards that start or end within 30 days; tickets without a date
+come last. A card with a date carries a chip saying when, such as "Today 20:30",
 "Fri 07:05", "Ends Sun" or "From 1 Dec". Tap a card to show its code; swipe
 down to close it. The code opens at your normal screen brightness; tap
 "Full brightness" at the top when a scanner struggles, and it stays on until
