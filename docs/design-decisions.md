@@ -79,6 +79,11 @@ replaced. `AGENTS.md` summarises the decisions that cross packages.
   leaving them in All cards were rejected. Most-used order opens at the top
   while "Coming up" has cards, as it does for parcels, because opening at the
   bottom could leave the section out of sight.
+- **"Coming up" has a heading per day** (decided 2026-12-22). "Today · Tue 22
+  Dec", "Tomorrow · …", then the full weekday and date replace the single
+  "Coming up" title, because the small chip on a tile did not make the day
+  obvious. Tickets without a date go under "Other tickets". Each day starts
+  a new row.
 - **Cards can start later** (decided 2026-11-19): `Card.validFrom` for
   vouchers, gift cards, memberships and tickets, from the form or from
   ticket text ("Valid from", "Geldig vanaf"); `.pkpass` has no such field.

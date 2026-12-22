@@ -15,6 +15,9 @@ enum class Nearness { TODAY, TOMORROW, WEEKDAY, DATE, DATE_WITH_YEAR }
 /** The date a card's chip shows. */
 data class CardDate(val kind: DateKind, val at: DayTime, val tone: DateTone)
 
+/** The "Coming up" cards of one day, under one heading; [date] is null for tickets with no date to show. */
+data class ComingUpDay(val date: LocalDate?, val cards: List<Card>)
+
 /**
  * The dates that put a card in "Coming up" at the top of the grid, and the
  * one its chip shows: an event from today on, a start date still ahead, or
@@ -55,6 +58,16 @@ object CardDates {
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.first.name },
             )
             .map { it.first }
+    }
+
+    /**
+     * [comingUp] cards split by the day of the date their chip shows, in the
+     * order given. A delayed flight from an earlier day counts as today.
+     */
+    fun byDay(comingUp: List<Card>, now: LocalDateTime): List<ComingUpDay> {
+        val today = now.toLocalDate()
+        return comingUp.groupBy { card -> (next(card, now)?.at ?: card.event)?.date?.let { maxOf(it, today) } }
+            .map { (date, cards) -> ComingUpDay(date, cards) }
     }
 
     /** How near [date] is to [today]. */

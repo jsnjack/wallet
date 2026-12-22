@@ -68,6 +68,18 @@ class CardDatesTest {
     }
 
     @Test
+    fun byDayPutsEachDaysCardsTogether() {
+        val lateFlight = card("flight", CardKind.BOARDING_PASS, event = DayTime(today.minusDays(1)))
+        val tonight = card("tonight", CardKind.TICKET, event = DayTime(today, LocalTime.of(20, 30)))
+        val concert = card("concert", CardKind.TICKET, event = DayTime(today.plusDays(1), LocalTime.of(19, 0)))
+        val voucher = card("voucher", expires = DayTime(today.plusDays(1)))
+        val museum = card("museum", CardKind.TICKET)
+        val days = CardDates.byDay(CardDates.comingUp(listOf(museum, concert, lateFlight, voucher, tonight), now), now)
+        assertEquals(listOf(today, today.plusDays(1), null), days.map { it.date })
+        assertEquals(listOf(listOf("flight", "tonight"), listOf("voucher", "concert"), listOf("museum")), days.map { day -> day.cards.map { it.id } })
+    }
+
+    @Test
     fun nearnessPicksTheWording() {
         assertEquals(Nearness.TODAY, CardDates.nearness(today, today))
         assertEquals(Nearness.TOMORROW, CardDates.nearness(today.plusDays(1), today))

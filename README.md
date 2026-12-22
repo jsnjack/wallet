@@ -11,9 +11,10 @@ The main grid shows cards in their brand colours, A to Z from the top-left.
 Settings → "Card order" can put the most used cards first. That order starts
 bottom-right by your thumb whenever there are no parcels and nothing is
 coming up; otherwise the grid opens at the top.
-All tickets and boarding passes sit above the rest under "Coming up", soonest
-first, with cards that start or end within 30 days; tickets without a date
-come last. A card with a date carries a chip saying when, such as "Today 20:30",
+All tickets and boarding passes sit above the rest, with cards that start or
+end within 30 days, under a heading for each day: "Today · Tue 22 Dec",
+"Friday 25 December". Tickets without a date follow under "Other tickets". A
+card with a date carries a chip saying when, such as "Today 20:30",
 "Fri 07:05", "Ends Sun" or "From 1 Dec". Tap a card to show its code; swipe
 down to close it. The code opens at your normal screen brightness; tap
 "Full brightness" at the top when a scanner struggles, and it stays on until
@@ -36,7 +37,7 @@ where you put them: long-press one and drag it sideways to move it. The app
 icon's long-press menu and the widget list them in the same order.
 
 Parcels to pick up or drop off appear under **Parcels** in the main grid,
-between Coming up and All cards, earliest deadline first. Share the email's
+between the dated cards and All cards, earliest deadline first. Share the email's
 QR code screenshot to Wallet, or use **More → Add parcel**. Wallet reads the
 code and the text around it and picks **Pick up** or **Drop off** for you.
 The first text recognition attempt may download a model through Google Play

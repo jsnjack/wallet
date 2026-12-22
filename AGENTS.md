@@ -54,7 +54,7 @@ app/src/main/java/io/github/jsnjack/wallet/
     CardText.kt             A short note as a label under the name; a pass's reference under a long code
     DetailRows.kt           Ticket details in rows of up to four, wider for long values
     CardPlace.kt            A card's venue, address or coordinates as a maps search
-    CardDates.kt            "Coming up" cards (every ticket; start or end within 30 days) and the date chip
+    CardDates.kt            "Coming up" cards (every ticket; start or end within 30 days), their days and the date chip
     Parcels.kt              Pickup and return details; guessed name and pickup date
     ParcelText.kt           Parcel email text → pickup or return, shop, carrier, date, place, PIN
     ParcelReminders.kt      Repeats: daily for pickups, every 3rd day for returns

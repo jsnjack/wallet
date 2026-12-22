@@ -203,7 +203,8 @@
     <string name="parcel_pick_up_carrier">Pick up · %s</string>
     <string name="parcel_drop_off_carrier">Drop off · %s</string>
     <string name="when_from">From %s</string>
-    <string name="grid_coming_up">Coming up</string>
+    <string name="grid_other_tickets">Other tickets</string>
+    <string name="grid_day_near">%1$s · %2$s</string>
     <string name="grid_parcel_drop_off">Parcels</string>
     <string name="grid_all_cards">All cards</string>
 

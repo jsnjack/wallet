@@ -1,5 +1,6 @@
 package io.github.jsnjack.wallet.ui
 
+import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -78,6 +80,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -100,23 +103,25 @@ import io.github.jsnjack.wallet.core.CardText
 import io.github.jsnjack.wallet.core.FlightCheck
 import io.github.jsnjack.wallet.core.FlightRef
 import io.github.jsnjack.wallet.core.LiveFlight
+import io.github.jsnjack.wallet.core.Nearness
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.UpNextReason
 import io.github.jsnjack.wallet.flight.FlightText
 import io.github.jsnjack.wallet.platform.Biometrics
 import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.FormatStyle
 import kotlin.math.abs
 
 private val TILE_GAP = 8.dp
 
-private data class GridSection(val key: String, val label: Int?, val cards: List<Card>)
+private data class GridSection(val key: String, val cards: List<Card>, val heading: (@Composable () -> Unit)?)
 
 /**
  * The card grid keeps "Up next" just above the bottom bar. Pending parcels
  * make the grid fill from the top so every parcel row pushes All cards down.
- * "Coming up" does the same in most-used order, which otherwise opens at the
+ * "Coming up", one heading per day, does the same in most-used order, which otherwise opens at the
  * bottom with that section out of sight.
  */
 @Composable
@@ -162,10 +167,12 @@ fun GridScreen(vm: WalletViewModel) {
                 else -> CompositionLocalProvider(LocalLayoutDirection provides if (mostUsed) LayoutDirection.Rtl else ltr) {
                     // Enter the grid at its new starting edge when the first or last parcel or dated card changes the layout.
                     val gridState = key(fromTop) { rememberLazyGridState() }
-                    val dated = if (query.isBlank()) comingUp else emptyList()
-                    LaunchedEffect(showParcelSection, shownParcels.isNotEmpty(), dated.size, gridState) {
+                    val days = remember(comingUp, query.isBlank(), now) { if (query.isBlank()) CardDates.byDay(comingUp, now) else emptyList() }
+                    // Each day takes its heading and its cards.
+                    val datedItems = days.sumOf { it.cards.size + 1 }
+                    LaunchedEffect(showParcelSection, shownParcels.isNotEmpty(), datedItems, gridState) {
                         if (showParcelSection && shownParcels.isNotEmpty()) {
-                            gridState.scrollToItem(if (dated.isEmpty()) 0 else dated.size + 1)
+                            gridState.scrollToItem(datedItems)
                             vm.parcelSectionShown()
                         }
                     }
@@ -178,17 +185,18 @@ fun GridScreen(vm: WalletViewModel) {
                         verticalArrangement = Arrangement.spacedBy(TILE_GAP, if (fromTop) Alignment.Top else Alignment.Bottom),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        val sections = listOf(
-                            GridSection("coming-up", R.string.grid_coming_up, dated),
-                            GridSection("parcels", R.string.grid_parcel_drop_off, shownParcels),
-                            GridSection("all", R.string.grid_all_cards.takeIf { dated.isNotEmpty() || shownParcels.isNotEmpty() }, visible),
-                        ).filter { it.cards.isNotEmpty() }
+                        val allTitle: @Composable () -> Unit = { SectionTitle(stringResource(R.string.grid_all_cards)) }
+                        val sections = (
+                            days.map { day -> GridSection("day-${day.date}", day.cards) { DayTitle(day.date, now.toLocalDate()) } } +
+                                GridSection("parcels", shownParcels) { SectionTitle(stringResource(R.string.grid_parcel_drop_off)) } +
+                                GridSection("all", visible, allTitle.takeIf { days.isNotEmpty() || shownParcels.isNotEmpty() })
+                            ).filter { it.cards.isNotEmpty() }
                         // Reverse the emission order with reverseLayout so headings stay above their tiles.
                         for (section in if (bottomUp) sections.asReversed() else sections) {
                             val heading = {
-                                section.label?.let { label ->
+                                section.heading?.let { title ->
                                     item(span = { GridItemSpan(maxLineSpan) }, key = "${section.key}-title") {
-                                        CompositionLocalProvider(LocalLayoutDirection provides ltr) { SectionTitle(stringResource(label)) }
+                                        CompositionLocalProvider(LocalLayoutDirection provides ltr) { title() }
                                     }
                                 }
                             }
@@ -498,8 +506,28 @@ fun CardRow(card: Card, detail: String, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-/** A heading inside the grid, such as "Coming up" above the dated cards. */
+/** The day above its "Coming up" cards: "Today · Tue 22 Dec", "Friday 25 December", or "Other tickets" without a date. */
+@Composable
+private fun DayTitle(date: LocalDate?, today: LocalDate) {
+    val locale = LocalConfiguration.current.locales[0]
+    fun format(skeleton: String) = date?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)).orEmpty()
+    val text = when (date?.let { CardDates.nearness(it, today) }) {
+        null -> stringResource(R.string.grid_other_tickets)
+        Nearness.TODAY -> stringResource(R.string.grid_day_near, stringResource(R.string.day_today), format("EEEdMMM"))
+        Nearness.TOMORROW -> stringResource(R.string.grid_day_near, stringResource(R.string.day_tomorrow), format("EEEdMMM"))
+        Nearness.WEEKDAY, Nearness.DATE -> format("EEEEdMMMM")
+        Nearness.DATE_WITH_YEAR -> format("EEEEdMMMMyyyy")
+    }
+    Text(
+        text,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        color = if (date == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() },
+    )
+}
+
+/** A heading inside the grid, such as "Parcels" or "All cards". */
 @Composable
 private fun SectionTitle(text: String) {
     Text(
