@@ -4,6 +4,9 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,6 +65,7 @@ import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.CodeFormat
 import io.github.jsnjack.wallet.core.DayTime
+import io.github.jsnjack.wallet.platform.dayTimeText
 import io.github.jsnjack.wallet.core.Detail
 import io.github.jsnjack.wallet.core.DetailRows
 import io.github.jsnjack.wallet.core.Parcels
@@ -69,7 +73,6 @@ import io.github.jsnjack.wallet.platform.CodeBitmaps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -95,6 +98,7 @@ fun CardTile(
     date: CardDate? = null,
     label: String? = null,
     note: String? = null,
+    onLabel: (() -> Unit)? = null,
 ) {
     val content = Color(CardLooks.contentColor(color))
     val ghost = if (content == Color.White) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.16f)
@@ -156,7 +160,11 @@ fun CardTile(
         val chip = label ?: date?.let { whenText(it) }
         if (chip != null) {
             val side = if (large) 14.dp else 10.dp
-            TileChip(chip, date?.tone ?: DateTone.PLAIN, Modifier.align(Alignment.BottomStart).padding(start = side, end = side, bottom = if (large) 12.dp else 9.dp))
+            // A label that does something takes touches in the whole corner, since the pill alone is too small to hit.
+            val action = if (label != null && onLabel != null) Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onLabel) else Modifier
+            Box(Modifier.align(Alignment.BottomStart).then(action), contentAlignment = Alignment.BottomStart) {
+                TileChip(chip, date?.tone ?: DateTone.PLAIN, Modifier.padding(start = side, end = side, bottom = if (large) 12.dp else 9.dp))
+            }
         }
     }
 }
@@ -344,21 +352,7 @@ val SCREEN_PADDING = 12.dp
  * [inSentence] gives "today" and "tomorrow" in lower case for use mid-sentence.
  */
 @Composable
-fun dayTimeText(value: DayTime, inSentence: Boolean = false): String {
-    val context = LocalContext.current
-    val today = LocalDate.now()
-    val day = when (value.date) {
-        today -> stringResource(if (inSentence) R.string.day_today_in_sentence else R.string.day_today)
-        today.plusDays(1) -> stringResource(if (inSentence) R.string.day_tomorrow_in_sentence else R.string.day_tomorrow)
-        else -> DateUtils.formatDateTime(
-            context,
-            value.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL or
-                if (value.date.year == today.year) DateUtils.FORMAT_NO_YEAR else 0,
-        )
-    }
-    return value.time?.let { "$day ${it.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))}" } ?: day
-}
+fun dayTimeText(value: DayTime, inSentence: Boolean = false): String = dayTimeText(LocalContext.current, value, inSentence)
 
 /** Up to four labelled values in a row, as on a printed ticket; a long value takes more of the row, up to all of it. */
 @Composable

@@ -70,6 +70,15 @@ object CardDates {
             .map { (date, cards) -> ComingUpDay(date, cards) }
     }
 
+    /** The ticket or boarding pass with the soonest event from today on, for the widget when nothing is "Up next" yet. */
+    fun nextEvent(cards: List<Card>, now: LocalDateTime): Card? = cards
+        .filter { card -> card.kind in Agenda.DATED_KINDS && card.event?.date?.isBefore(now.toLocalDate()) == false }
+        .minByOrNull { it.event?.start ?: LocalDateTime.MAX }
+
+    /** True for a ticket or boarding pass with no date at all: nothing reminds of it or archives it. */
+    fun needsDate(card: Card): Boolean =
+        card.kind in Agenda.DATED_KINDS && card.event == null && card.expires == null && card.validFrom == null
+
     /** How near [date] is to [today]. */
     fun nearness(date: LocalDate, today: LocalDate): Nearness = when {
         date == today -> Nearness.TODAY

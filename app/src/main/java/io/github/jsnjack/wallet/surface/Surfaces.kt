@@ -11,6 +11,7 @@ import io.github.jsnjack.wallet.LOG_TAG
 import io.github.jsnjack.wallet.WalletApplication
 import io.github.jsnjack.wallet.core.Agenda
 import io.github.jsnjack.wallet.core.Card
+import io.github.jsnjack.wallet.core.CardDates
 import io.github.jsnjack.wallet.core.CardGroups
 import io.github.jsnjack.wallet.core.CardList
 import io.github.jsnjack.wallet.core.FlightProgress
@@ -65,8 +66,8 @@ class Surfaces(
         val progress = FlightProgress.of(departure, live?.arrivalAt(zone), live?.state, instant)
         val parcels = cards.filter { it.kind.parcel }
         val parcelSchedule = ParcelReminders(now, zone)
-        Notifier.update(context, today, live, progress, agenda.remindersDue(cards, now), parcels, parcelSchedule, settings)
-        Widgets.update(context, agenda.upNext(regularCards, now).firstOrNull(), CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value))
+        Notifier.update(context, today, live, progress, CardGroups.collapse(agenda.remindersDue(cards, now)), parcels, parcelSchedule, settings)
+        Widgets.update(context, agenda.upNext(regularCards, now).firstOrNull(), CardDates.nextEvent(regularCards, now), CardList.quickAccess(shown, store.usage.value, FAVOURITES, settings.favouriteOrder.value))
         afterRefresh()
         // Last: when AgendaWorker runs this, replacing its own work cancels it.
         // Measured between instants, so a daylight saving change in between does not move the run by an hour.

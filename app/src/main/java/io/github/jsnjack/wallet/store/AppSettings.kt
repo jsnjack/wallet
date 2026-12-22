@@ -35,7 +35,7 @@ class AppSettings(context: Context) {
     /** Whether boarding passes look their flight up on flightstats.com; on unless turned off. */
     val liveFlights: StateFlow<Boolean> = _liveFlights.asStateFlow()
 
-    /** Keys ("card id@expiry date") of reminders already posted, so each is posted once. */
+    /** Keys ("card id@event or expiry date") of reminders already posted, so each is posted once. */
     var postedReminders: Set<String>
         get() = prefs.getStringSet(KEY_POSTED_REMINDERS, emptySet()).orEmpty()
         set(value) = prefs.edit { putStringSet(KEY_POSTED_REMINDERS, value) }

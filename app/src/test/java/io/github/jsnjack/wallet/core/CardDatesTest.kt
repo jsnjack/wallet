@@ -80,6 +80,23 @@ class CardDatesTest {
     }
 
     @Test
+    fun nextEventIsTheSoonestTicketOrFlight() {
+        val friday = card("friday", CardKind.TICKET, event = DayTime(today.plusDays(3)))
+        val flight = card("flight", CardKind.BOARDING_PASS, event = DayTime(today.plusDays(9)))
+        val past = card("past", CardKind.TICKET, event = DayTime(today.minusDays(1)))
+        val voucher = card("voucher", expires = DayTime(today.plusDays(2)))
+        assertEquals("friday", CardDates.nextEvent(listOf(flight, voucher, past, friday, card("undated", CardKind.TICKET)), now)?.id)
+        assertNull(CardDates.nextEvent(listOf(voucher), now))
+    }
+
+    @Test
+    fun onlyTicketsWithNoDateAtAllNeedOne() {
+        assertEquals(true, CardDates.needsDate(card("t", CardKind.TICKET)))
+        assertEquals(false, CardDates.needsDate(card("t", CardKind.TICKET, expires = DayTime(today.plusDays(300)))))
+        assertEquals(false, CardDates.needsDate(card("shop", CardKind.LOYALTY)))
+    }
+
+    @Test
     fun nearnessPicksTheWording() {
         assertEquals(Nearness.TODAY, CardDates.nearness(today, today))
         assertEquals(Nearness.TOMORROW, CardDates.nearness(today.plusDays(1), today))

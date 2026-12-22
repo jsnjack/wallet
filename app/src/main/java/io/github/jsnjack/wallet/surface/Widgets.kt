@@ -17,6 +17,7 @@ import io.github.jsnjack.wallet.core.CardLooks
 import io.github.jsnjack.wallet.core.UpNext
 import io.github.jsnjack.wallet.core.UpNextReason
 import io.github.jsnjack.wallet.platform.Shortcuts
+import io.github.jsnjack.wallet.platform.dayTimeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,18 +34,19 @@ object Widgets {
     private const val UP_NEXT_REQUEST = 1
     private const val FAVOURITE_REQUEST_BASE = 10
 
-    /** Redraws every placed widget. */
-    fun update(context: Context, upNext: UpNext?, favourites: List<Card>) {
+    /** Redraws every placed widget; [nextEvent] fills "Up next" while [upNext] is null. */
+    fun update(context: Context, upNext: UpNext?, nextEvent: Card?, favourites: List<Card>) {
         val manager = AppWidgetManager.getInstance(context)
         val upNextIds = manager.getAppWidgetIds(ComponentName(context, UpNextWidget::class.java))
-        if (upNextIds.isNotEmpty()) manager.updateAppWidget(upNextIds, upNextViews(context, upNext))
+        if (upNextIds.isNotEmpty()) manager.updateAppWidget(upNextIds, upNextViews(context, upNext, nextEvent))
         val favouriteIds = manager.getAppWidgetIds(ComponentName(context, FavouritesWidget::class.java))
         if (favouriteIds.isNotEmpty()) manager.updateAppWidget(favouriteIds, favouriteViews(context, favourites))
     }
 
-    private fun upNextViews(context: Context, item: UpNext?): RemoteViews {
+    private fun upNextViews(context: Context, item: UpNext?, nextEvent: Card?): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_up_next)
-        if (item == null) {
+        val card = item?.card ?: nextEvent
+        if (card == null) {
             views.setTextViewText(R.id.up_next_badge, "")
             views.setColorStateList(R.id.up_next_badge, "setBackgroundTintList", ColorStateList.valueOf(context.getColor(R.color.surface_variant)))
             views.setTextViewText(R.id.up_next_label, context.getString(R.string.app_name))
@@ -53,7 +55,6 @@ object Widgets {
             views.setOnClickPendingIntent(R.id.widget_root, openApp(context))
             return views
         }
-        val card = item.card
         views.setTextViewText(R.id.up_next_badge, CardLooks.monogram(card.name))
         views.setTextColor(R.id.up_next_badge, CardLooks.contentColor(card.color))
         views.setColorStateList(R.id.up_next_badge, "setBackgroundTintList", ColorStateList.valueOf(card.color))
@@ -62,14 +63,13 @@ object Widgets {
         views.setViewVisibility(R.id.up_next_detail, View.VISIBLE)
         views.setTextViewText(
             R.id.up_next_detail,
-            context.getString(
-                when (item.reason) {
-                    UpNextReason.FLIGHT -> R.string.up_next_flight
-                    UpNextReason.EVENT_TODAY -> R.string.up_next_event
-                    UpNextReason.STARTS_TODAY -> R.string.up_next_valid
-                    UpNextReason.EXPIRES_SOON -> R.string.up_next_expires
-                },
-            ),
+            when (item?.reason) {
+                UpNextReason.FLIGHT -> context.getString(R.string.up_next_flight)
+                UpNextReason.EVENT_TODAY -> context.getString(R.string.up_next_event)
+                UpNextReason.STARTS_TODAY -> context.getString(R.string.up_next_valid)
+                UpNextReason.EXPIRES_SOON -> context.getString(R.string.up_next_expires)
+                null -> card.event?.let { dayTimeText(context, it) }.orEmpty()
+            },
         )
         views.setOnClickPendingIntent(R.id.widget_root, openCard(context, card.id, UP_NEXT_REQUEST))
         return views

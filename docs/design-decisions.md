@@ -84,6 +84,13 @@ replaced. `AGENTS.md` summarises the decisions that cross packages.
   "Coming up" title, because the small chip on a tile did not make the day
   obvious. Tickets without a date go under "Other tickets". Each day starts
   a new row.
+- **Tickets remind the day before** (decided 2026-12-22), at 09:00 like
+  expiring cards, one reminder per show, gone at midnight. Boarding passes
+  have none, because their notification shows from 24 hours before departure.
+  With nothing "Up next", the widget shows the next ticket or flight.
+- **Calendar through the calendar app's own screen** (decided 2026-12-22).
+  `ACTION_INSERT` fills in the name, time and place, never the code, and the
+  user saves the event there, so Wallet needs no calendar permission.
 - **Cards can start later** (decided 2026-11-19): `Card.validFrom` for
   vouchers, gift cards, memberships and tickets, from the form or from
   ticket text ("Valid from", "Geldig vanaf"); `.pkpass` has no such field.

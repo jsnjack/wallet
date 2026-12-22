@@ -55,6 +55,7 @@ app/src/main/java/io/github/jsnjack/wallet/
     DetailRows.kt           Ticket details in rows of up to four, wider for long values
     CardPlace.kt            A card's venue, address or coordinates as a maps search
     CardDates.kt            "Coming up" cards (every ticket; start or end within 30 days), their days and the date chip
+    CalendarEntry.kt        A ticket's event for a calendar app: title, start, place
     Parcels.kt              Pickup and return details; guessed name and pickup date
     ParcelText.kt           Parcel email text → pickup or return, shop, carrier, date, place, PIN
     ParcelReminders.kt      Repeats: daily for pickups, every 3rd day for returns
@@ -78,6 +79,7 @@ app/src/main/java/io/github/jsnjack/wallet/
     CodeReader.kt           zxing-cpp: camera frames, images and PDF pages → ReadCode
     ReturnImageText.kt      ML Kit text recognition: a parcel email screenshot → text for ParcelText
     AirportTable.kt         Loads assets/airports.tsv once
+    DayTimeText.kt          A date and time as text, for the screens and the widget
     CodeBitmaps.kt          BitMatrix → 1-pixel-per-module Bitmap, LRU cached
     Shortcuts.kt            Dynamic (top 3) and pinned launcher shortcuts
     Biometrics.kt           Framework BiometricPrompt (strong biometric or screen lock)
@@ -85,7 +87,7 @@ app/src/main/java/io/github/jsnjack/wallet/
   surface/
     Surfaces.kt             Refresh of everything outside the app; AgendaWorker runs it at the next change
     Notifier.kt             "Today" ongoing notification (Live Update on 36.1+, flight progress bar on 36+),
-                            expiry reminders, flight change alerts (ParcelNotifications.kt: parcels)
+                            event and expiry reminders, flight change alerts (ParcelNotifications.kt: parcels)
     Widgets.kt              RemoteViews widgets: Up next (4×1) and Favourite cards (4×2)
     WalletTileService.kt    Quick Settings tile
   ui/

@@ -11,7 +11,10 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import io.github.jsnjack.wallet.MainActivity
 import io.github.jsnjack.wallet.R
+import io.github.jsnjack.wallet.core.Agenda
 import io.github.jsnjack.wallet.core.Card
+import io.github.jsnjack.wallet.core.CardKind
+import io.github.jsnjack.wallet.core.CardPlace
 import io.github.jsnjack.wallet.core.FlightChange
 import io.github.jsnjack.wallet.core.FlightProgress
 import io.github.jsnjack.wallet.core.FlightRef
@@ -23,13 +26,17 @@ import io.github.jsnjack.wallet.core.UpNextReason
 import io.github.jsnjack.wallet.flight.FlightText
 import io.github.jsnjack.wallet.platform.Shortcuts
 import io.github.jsnjack.wallet.store.AppSettings
+import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
  * The ongoing "today" notification (a Live Update on Android 16 and newer,
- * shown in One UI's Now Bar), one-off expiry reminders and alerts when a
+ * shown in One UI's Now Bar), one-off reminders the day before a ticket's event or a card's end, and alerts when a
  * flight's gate, time or status changes. Notifications never contain card
  * numbers or PINs.
  */
@@ -73,7 +80,7 @@ object Notifier {
         createChannels(context, manager)
         if (today == null) manager.cancel(TODAY_ID) else manager.notify(TODAY_ID, todayNotification(context, today, live, progress))
 
-        val due = reminders.filterNot { it.kind.parcel }.associateBy { "${it.id}@${it.expires?.date}" }
+        val due = reminders.filterNot { it.kind.parcel }.associateBy { "${it.id}@${Agenda.reminderDate(it)?.date}" }
         val posted = settings.postedReminders
         due.filterKeys { it !in posted }.values.forEach { card ->
             manager.notify(REMINDER_ID_BASE + Math.floorMod(card.id.hashCode(), REMINDER_ID_RANGE), reminder(context, card))
@@ -200,6 +207,25 @@ object Notifier {
     private fun shortTime(time: LocalTime): String = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
     private fun reminder(context: Context, card: Card): Notification =
+        if (card.kind == CardKind.TICKET) eventReminder(context, card) else expiryReminder(context, card)
+
+    // "Tomorrow 20:30 · Concert", with the venue below. It goes at midnight, when "tomorrow" stops being true.
+    private fun eventReminder(context: Context, card: Card): Notification {
+        val day = listOfNotNull(context.getString(R.string.day_tomorrow), card.event?.time?.let(::shortTime)).joinToString(" ")
+        val zone = ZoneId.systemDefault()
+        val untilMidnight = Duration.between(ZonedDateTime.now(zone), LocalDate.now(zone).plusDays(1).atStartOfDay(zone))
+        return Notification.Builder(context, CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("$day · ${card.name}")
+            .setContentText(CardPlace.label(card)?.takeUnless { card.locked } ?: context.getString(R.string.notify_event_reminder_text))
+            .setContentIntent(openCard(context, card.id))
+            .setAutoCancel(true)
+            .setTimeoutAfter(untilMidnight.toMillis().coerceAtLeast(1))
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .build()
+    }
+
+    private fun expiryReminder(context: Context, card: Card): Notification =
         Notification.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.notify_reminder_title, card.name))

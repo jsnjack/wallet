@@ -543,11 +543,19 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun GridTile(card: Card, count: Int, now: LocalDateTime, vm: WalletViewModel, onMenu: () -> Unit) {
     val parcel = card.kind.parcel
+    val needsDate = CardDates.needsDate(card)
+    // The form shows the number, so a locked card needs the same check as its code.
+    val afterUnlock = rememberUnlock(card, vm)
     CardTile(
         name = card.name,
         count = count,
         date = if (parcel) null else CardDates.next(card, now),
-        label = if (parcel) parcelLabel(card) else null,
+        label = when {
+            parcel -> parcelLabel(card)
+            needsDate -> stringResource(R.string.tile_add_date)
+            else -> null
+        },
+        onLabel = if (needsDate) ({ afterUnlock { vm.edit(card.id) } }) else null,
         color = card.color,
         kind = card.kind,
         pinned = card.pinned && !parcel,
@@ -560,17 +568,28 @@ private fun GridTile(card: Card, count: Int, now: LocalDateTime, vm: WalletViewM
     )
 }
 
+/** Runs an action, after the fingerprint or screen lock check when [card] is locked. */
+@Composable
+private fun rememberUnlock(card: Card, vm: WalletViewModel): (() -> Unit) -> Unit {
+    val activity = LocalActivity.current
+    val title = stringResource(R.string.unlock_prompt_title)
+    return remember(card.locked, activity, title, vm) {
+        { action ->
+            if (!card.locked || activity == null) {
+                action()
+            } else {
+                Biometrics.authenticate(activity, title, onSuccess = action, onError = { vm.message(R.string.message_unlock_failed) })
+            }
+        }
+    }
+}
+
 /** The long-press menu as a bottom sheet with full-width rows. */
 @Composable
 private fun CardMenuSheet(card: Card, vm: WalletViewModel, onDelete: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val activity = LocalActivity.current
-    val unlockTitle = stringResource(R.string.unlock_prompt_title)
     // Edit and Share show the number, so a locked card needs the same check as its code.
-    fun afterUnlock(action: () -> Unit) {
-        if (!card.locked || activity == null) return action()
-        Biometrics.authenticate(activity, unlockTitle, onSuccess = action, onError = { vm.message(R.string.message_unlock_failed) })
-    }
+    val afterUnlock = rememberUnlock(card, vm)
     WalletSheet(onDismiss) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Monogram(card, Modifier.size(40.dp))

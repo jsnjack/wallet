@@ -13,7 +13,9 @@ bottom-right by your thumb whenever there are no parcels and nothing is
 coming up; otherwise the grid opens at the top.
 All tickets and boarding passes sit above the rest, with cards that start or
 end within 30 days, under a heading for each day: "Today · Tue 22 Dec",
-"Friday 25 December". Tickets without a date follow under "Other tickets". A
+"Friday 25 December". Tickets without a date follow under "Other tickets", where "Add date"
+on the tile opens the form. "Add to calendar" under a ticket's code opens your
+calendar app with the name, time and place filled in. A
 card with a date carries a chip saying when, such as "Today 20:30",
 "Fri 07:05", "Ends Sun" or "From 1 Dec". Tap a card to show its code; swipe
 down to close it. The code opens at your normal screen brightness; tap
@@ -94,7 +96,9 @@ before the flight, a ticket on the day of the event, or a voucher that
 expires today or tomorrow. The same card appears as an ongoing notification
 on the day (a Live Update on Android 16 QPR2 and newer, shown in One UI's
 Now Bar), in the "Up next" home screen widget and in the Quick Settings
-tile. A reminder arrives at 09:00 the day before a card expires. The
+tile. When nothing is due yet, the widget shows the next ticket or flight and
+its date. A reminder arrives at 09:00 the day before a ticket's event and the
+day before a card expires. The
 "Favourite cards" widget shows the four most used cards.
 
 Google Wallet has no export, so cards move over as screenshots: open each

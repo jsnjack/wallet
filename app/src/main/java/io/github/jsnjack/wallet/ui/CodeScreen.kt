@@ -82,14 +82,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.provider.CalendarContract
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import io.github.jsnjack.wallet.LOG_TAG
 import io.github.jsnjack.wallet.core.CardPlace
 import androidx.compose.material3.TextButton
 import io.github.jsnjack.wallet.R
 import io.github.jsnjack.wallet.core.Agenda
 import io.github.jsnjack.wallet.core.Airports
+import io.github.jsnjack.wallet.core.CalendarEntry
 import io.github.jsnjack.wallet.core.Card
 import io.github.jsnjack.wallet.core.CardKind
 import io.github.jsnjack.wallet.core.CardLooks
@@ -426,6 +429,12 @@ private fun CodePage(
                     }
                 }
             }
+            val calendarEntry = remember(card) { CalendarEntry.of(card, ZoneId.systemDefault()) }
+            if (calendarEntry != null && !archived) {
+                Group(Modifier.padding(start = 8.dp, top = 10.dp, end = 8.dp)) {
+                    GroupRow(title = stringResource(R.string.ticket_add_to_calendar), onClick = { addToCalendar(context, calendarEntry) })
+                }
+            }
             if (parcelReminder != null && !archived) {
                 Group(Modifier.padding(start = 8.dp, top = 10.dp, end = 8.dp)) {
                     SwitchRow(
@@ -566,6 +575,21 @@ private fun PlaceLabel(label: String, content: Color) {
         Icon(painterResource(R.drawable.ic_place), contentDescription = null, tint = content.copy(alpha = 0.8f), modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(4.dp))
         Text(label, color = content.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// Opens the calendar app's own new-event screen, filled in; the user saves it there, so this needs no permission.
+private fun addToCalendar(context: Context, entry: CalendarEntry) {
+    val insert = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+        .putExtra(CalendarContract.Events.TITLE, entry.title)
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, entry.begin)
+        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, entry.allDay)
+    entry.place?.let { insert.putExtra(CalendarContract.Events.EVENT_LOCATION, it) }
+    try {
+        context.startActivity(insert)
+    } catch (e: ActivityNotFoundException) {
+        Log.w(LOG_TAG, "no app adds calendar events")
+        Toast.makeText(context, R.string.message_no_calendar, Toast.LENGTH_SHORT).show()
     }
 }
 

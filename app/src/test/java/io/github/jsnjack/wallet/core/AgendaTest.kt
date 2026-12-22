@@ -95,6 +95,17 @@ class AgendaTest {
     }
 
     @Test
+    fun ticketsRemindTheDayBeforeTheEventAndFlightsDoNot() {
+        val concert = card("concert", CardKind.TICKET, event = DayTime(today.plusDays(1), LocalTime.of(20, 30)))
+        val flight = card("flight", CardKind.BOARDING_PASS, event = DayTime(today.plusDays(1)))
+        val later = card("later", CardKind.TICKET, event = DayTime(today.plusDays(2)))
+        val cards = listOf(concert, flight, later)
+        assertTrue(agenda.remindersDue(cards, today.atTime(8, 59)).isEmpty())
+        assertEquals(listOf("concert"), agenda.remindersDue(cards, today.atTime(9, 0)).map { it.id })
+        assertEquals(today.atTime(9, 0), agenda.nextChange(listOf(concert), today.atTime(8, 0)))
+    }
+
+    @Test
     fun retentionDeletesOnlyOldArchivedCards() {
         val old = card("old", usedAt = LocalDateTime.of(2025, 1, 1, 0, 0).toEpochSecond(ZoneOffset.UTC) * 1000)
         val recent = card("recent", usedAt = now.minusDays(3).toEpochSecond(ZoneOffset.UTC) * 1000)

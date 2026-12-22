@@ -203,27 +203,31 @@
     <string name="parcel_pick_up_carrier">Pick up · %s</string>
     <string name="parcel_drop_off_carrier">Drop off · %s</string>
     <string name="when_from">From %s</string>
+    <string name="tile_add_date">Add date</string>
+    <string name="ticket_add_to_calendar">Add to calendar</string>
+    <string name="message_no_calendar">No calendar app found.</string>
     <string name="grid_other_tickets">Other tickets</string>
     <string name="grid_day_near">%1$s · %2$s</string>
     <string name="grid_parcel_drop_off">Parcels</string>
     <string name="grid_all_cards">All cards</string>
 
     <string name="widget_up_next_name">Up next</string>
-    <string name="widget_up_next_description">The card you need next: a flight, a ticket for today or a voucher that is about to expire.</string>
+    <string name="widget_up_next_description">The card you need next: a flight, a ticket or a voucher that is about to expire.</string>
     <string name="widget_favourites_name">Favourite cards</string>
     <string name="widget_favourites_description">Your favourite cards, filled up with your most used ones, one tap from the home screen.</string>
-    <string name="widget_nothing_today">Nothing for today</string>
+    <string name="widget_nothing_today">Nothing coming up</string>
     <string name="widget_no_cards">Add cards in Wallet</string>
     <string name="tile_open">Open cards</string>
 
     <string name="channel_today">Today</string>
     <string name="channel_today_description">The card you need today, such as a boarding pass or an event ticket.</string>
     <string name="channel_reminders">Reminders</string>
-    <string name="channel_reminders_description">Parcel drop-off and card expiry reminders.</string>
+    <string name="channel_reminders_description">Parcel, ticket and card expiry reminders.</string>
     <string name="notify_departs">Departs %s. Tap to show the boarding pass.</string>
     <string name="notify_flight_today">Tap to show the boarding pass.</string>
     <string name="notify_event_at">Today at %s. Tap to show the ticket.</string>
     <string name="notify_event_today">Today. Tap to show the ticket.</string>
+    <string name="notify_event_reminder_text">Tap to show the ticket.</string>
     <string name="notify_expires_today_at">Expires today at %s.</string>
     <string name="notify_expires_today">Expires today.</string>
     <string name="notify_valid_today">Valid from today.</string>
@@ -390,7 +394,7 @@
     <string name="settings_pass_files">Import a pass or PDF</string>
     <string name="settings_pass_files_detail">Apple Wallet .pkpass files and e-ticket or boarding pass PDFs.</string>
     <string name="settings_notifications">Today and reminders</string>
-    <string name="settings_notifications_detail">Shows the card for today on the lock screen, and reminds you the day before a card expires.</string>
+    <string name="settings_notifications_detail">Shows the card for today on the lock screen, and reminds you the day before an event or before a card expires.</string>
     <string name="settings_order">Card order</string>
     <string name="order_name">A–Z</string>
     <string name="order_most_used">Most used</string>

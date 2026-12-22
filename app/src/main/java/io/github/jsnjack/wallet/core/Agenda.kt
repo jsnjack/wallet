@@ -62,11 +62,10 @@ class Agenda(private val zone: ZoneId, private val flights: (Card) -> LiveFlight
         it.reason != UpNextReason.EXPIRES_SOON || it.card.expires?.date == now.toLocalDate()
     }
 
-    /** Cards whose expiry reminder is due: they end tomorrow and it is past the reminder hour today. */
+    /** Cards whose reminder is due: their [reminderDate] is tomorrow and it is past the reminder hour today. */
     fun remindersDue(cards: List<Card>, now: LocalDateTime): List<Card> = cards.filter { card ->
-        val expires = card.expires ?: return@filter false
-        !isArchived(card, now) && card.kind !in DATED_KINDS &&
-            expires.date == now.toLocalDate().plusDays(1) && !now.toLocalTime().isBefore(REMINDER_TIME)
+        !isArchived(card, now) && reminderDate(card)?.date == now.toLocalDate().plusDays(1) &&
+            !now.toLocalTime().isBefore(REMINDER_TIME)
     }
 
     /** The next moment after [now] when archive, suggestions or reminders change; at least the next midnight. */
@@ -74,7 +73,8 @@ class Agenda(private val zone: ZoneId, private val flights: (Card) -> LiveFlight
         val midnight = now.toLocalDate().plusDays(1).atStartOfDay()
         val moments = cards.filterNot { isArchived(it, now) }.flatMap { card ->
             buildList {
-                card.expires?.let { add(it.end); add(it.date.minusDays(1).atTime(REMINDER_TIME)) }
+                card.expires?.let { add(it.end) }
+                reminderDate(card)?.let { add(it.date.minusDays(1).atTime(REMINDER_TIME)) }
                 card.validFrom?.let { add(it.start) }
                 if (card.kind == CardKind.BOARDING_PASS) card.event?.let { add(flightWindowStart(it)) }
                 if (card.kind in DATED_KINDS) datedEnd(card)?.let(::add)
@@ -109,7 +109,18 @@ class Agenda(private val zone: ZoneId, private val flights: (Card) -> LiveFlight
         /** Kinds that belong to one date and move to the archive the day after it. */
         val DATED_KINDS = setOf(CardKind.TICKET, CardKind.BOARDING_PASS)
 
-        /** Expiry reminders are posted from this time on the day before. */
+        /**
+         * The date a card's reminder is about: a ticket's event, another
+         * card's end. A boarding pass has none, because its notification
+         * already shows from 24 hours before departure.
+         */
+        fun reminderDate(card: Card): DayTime? = when (card.kind) {
+            CardKind.TICKET -> card.event
+            CardKind.BOARDING_PASS -> null
+            else -> card.expires
+        }
+
+        /** Reminders are posted from this time on the day before. */
         val REMINDER_TIME: LocalTime = LocalTime.of(9, 0)
 
         private const val FLIGHT_LEAD_HOURS = 24L
